@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box }
+  body { margin: 22px; font: 13px/1.5 system-ui, sans-serif; color: #172036 }
+  h1 { margin: 0; font-size: 18px; letter-spacing: -.5px }
+  p { margin: 6px 0 14px; color: #525c71 }
+  input { width: 100%; padding: 12px; border: 1px dashed #9daac1; border-radius: 8px }
+  button { width: 100%; margin-top: 12px; padding: 10px; border: 0; border-radius: 7px;
+           color: white; background: #234cbb; font-weight: 600; cursor: pointer }
+  button:disabled { background: #e7eaf0; color: #576070; cursor: default }
+  output { display: block; margin-top: 12px; font-weight: 500 }
+</style>
+<h1>쇼츠 작업 파일 검사</h1>
+<p>예제 JSON을 선택하세요. 공개 버전에서는 형식만 확인하며 캔버스를 수정하지 않습니다.</p>
+<input type="file" accept=".json" aria-label="작업 파일">
+<button disabled>형식 확인</button>
+<output aria-live="polite"></output>
+<script>
+  const input = document.querySelector("input");
+  const button = document.querySelector("button");
+  const statusLine = document.querySelector("output");
+  input.onchange = () => {
+    button.disabled = !input.files.length;
+    statusLine.textContent = "";
+  };
+  button.onclick = async () => {
+    input.disabled = button.disabled = true;
+    try {
+      const data = JSON.parse(await input.files[0].text());
+      parent.postMessage({ pluginMessage: { type: "check", data } }, "*");
+    } catch {
+      finish("JSON 파일을 읽을 수 없습니다.");
+    }
+  };
+  function finish(message) {
+    input.disabled = button.disabled = false;
+    statusLine.textContent = message;
+  }
+  window.onmessage = event => {
+    if (event.source !== parent) return;
+    const reply = event.data.pluginMessage;
+    if (!reply) return;
+    if (reply.type === "checked") finish("형식 확인 완료 · 클립 " + reply.clips + "개");
+    if (reply.type === "invalid") finish("작업 파일의 형식을 확인하세요.");
+  };
+</script>
+</html>

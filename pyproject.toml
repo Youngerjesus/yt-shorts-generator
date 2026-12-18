@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-shorts-generator"
+version = "0.1.0"
+description = "Public interfaces for a shorts pipeline and Figma plugin"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+yt-shorts = "yt_shorts.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["yt_shorts*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

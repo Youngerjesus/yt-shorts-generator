@@ -1,0 +1,25 @@
+# Python 모듈
+
+## 목적
+쇼츠 제작 단계와 데이터 전달 형식을 보여준다.
+
+## 책임
+공개 JSON을 검사하고 제작 및 연동 단계의 입력과 반환 형식을 정의한다.
+
+## 위치
+`src/yt_shorts/contract.py`, `src/yt_shorts/pipeline.py`, `src/yt_shorts/figma.py`, `src/yt_shorts/cli.py`에 나눈다.
+
+## 인터페이스
+`read(path)`는 작업 파일을 `Shorts`로 읽고, `Shorts.to_json()`은 공개 형식을 검사한 뒤 문자열을 반환한다. `Generator.generate`와 `import_assets`는 각각 새 소재와 기존 결과를 받는 진입점이다.
+
+## 관계
+`src/figma/code.js`와 같은 작업 파일을 읽는다. `FigmaBridge`는 별도 연동을 위한 자리다.
+
+## 제약·불변조건
+실제 생성, 변환과 MCP 연결 메서드는 `NotImplementedError`를 낸다. 원본의 임의 필드를 전달하지 않는다.
+
+## 쓰는 때와 쓰면 안 되는 때
+`yt-shorts check examples/shorts.json`으로 예제 형식을 확인한다. 실제 작업 파일을 익명화하는 용도로 사용하지 않는다.
+
+## 기준(Source of Truth)
+데이터 형식은 `src/yt_shorts/contract.py`, 공개 범위는 `docs/public-scope.md`를 따른다.

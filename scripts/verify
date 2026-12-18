@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+case "$#" in
+  0) ;;
+  1) [ "$1" = "--regression" ] || exit 2 ;;
+  *) exit 2 ;;
+esac
+export PYTHON="${PYTHON:-python3}" PYTHONPATH=src
+cmp CLAUDE.md AGENTS.md
+"$PYTHON" -m unittest discover -s tests/yt_shorts -p 'test_*.py'
+node --test tests/figma/*.test.js
