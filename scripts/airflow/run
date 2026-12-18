@@ -19,11 +19,18 @@ def main():
         "source",
         type=Path,
         nargs="?",
-        default=ROOT / "examples/story.html",
+        default=None,
         help="UTF-8 텍스트(첫 줄은 제목) 또는 게시물 한 개가 담긴 HTML",
     )
     args = parser.parse_args()
-    source = args.source.resolve()
+    local = ROOT / ".runtime/story.txt"
+    if args.source is not None:
+        source = args.source.resolve()
+    elif local.is_file():
+        source = local
+        print("로컬 원고 사용 · .runtime/story.txt", flush=True)
+    else:
+        source = ROOT / "examples/story.html"
     if not source.is_file() or source.suffix.lower() not in {".txt", ".html"}:
         parser.error("읽을 수 있는 .txt 또는 .html 파일을 지정하세요.")
     python = ROOT / ".runtime/airflow-env/bin/python"

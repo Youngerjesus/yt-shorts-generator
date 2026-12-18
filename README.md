@@ -10,7 +10,7 @@ Python 3.12가 있는 환경에서 저장소 루트에서 실행하세요. 처�
 scripts/airflow/run
 ```
 
-[예제 게시물](examples/story.html)을 사용하면 카드 세 장이 나옵니다. 실행이 끝나면 출력된 `index.html` 경로를 브라우저에서 열어 보세요.
+파일 인자를 생략하면 이 컴퓨터의 `.runtime/story.txt`를 먼저 읽습니다. 해당 파일이 없으면 [예제 게시물](examples/story.html)로 카드 세 장을 만듭니다. 로컬 원고가 있어도 `scripts/airflow/run examples/story.html`로 예제를 실행할 수 있습니다. 실행이 끝나면 출력된 `index.html` 경로를 브라우저에서 열어 보세요.
 
 | `.runtime/shorts/<실행별 폴더>/` | 내용 |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 ## 간편 실행
 
-`scripts/airflow/run`은 [예제](../examples/story.html) 한 편을 읽는다. 파일 경로를 인자로 주면 UTF-8 텍스트나 예제와 같은 구조의 HTML을 읽는다. HTML에는 링크가 있는 `article`과 `itemprop="articleBody"` 본문이 필요하다. 첫 페이지만 로컬에서 읽고 네트워크 요청을 보내지 않는다.
+`scripts/airflow/run`은 명시한 입력 파일, 로컬 전용 `.runtime/story.txt`, [저장소 예제](../examples/story.html) 순서로 한 편을 선택한다. 명시한 파일이 유효하지 않으면 실행을 중단한다. 파일 경로를 인자로 주면 UTF-8 텍스트나 예제와 같은 구조의 HTML을 읽는다. HTML에는 링크가 있는 `article`과 `itemprop="articleBody"` 본문이 필요하다. 첫 페이지만 로컬에서 읽고 네트워크 요청을 보내지 않는다.
 
 `shorts_simple`은 15개 태스크를 한 DAG에 연결한다. 스케줄러나 Docker를 띄우지 않고 Airflow의 `dag.test()`로 실행한다. 수집과 전처리, 선별, 대본 정리, 장면 분할, SVG 제작, JSON 조립과 저장에 기존 작업 함수와 처리 지점 관리 코드를 사용한다. 텍스트 입력은 자동으로 로컬 게시물 형식으로 감싼다. 한 번에 처리할 수 있는 글은 한 편이다.
 
