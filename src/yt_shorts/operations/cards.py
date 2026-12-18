@@ -2,7 +2,7 @@
 
 from html import escape
 from pathlib import Path
-from textwrap import wrap
+from ..subtitles import split_narration_to_subtitles
 from xml.etree import ElementTree
 
 from ..contract import Shorts, read
@@ -60,7 +60,7 @@ def card(title: str, lines: list[str], index: int, total: int) -> str:
 def split_cards(sentences: list[str]) -> list[list[str]]:
     slides = []
     for text in sentences:
-        lines = wrap(text, width=10, break_on_hyphens=False)
+        lines = split_narration_to_subtitles(text)
         slides.extend(lines[n : n + 3] for n in range(0, len(lines), 3))
     if not slides:
         raise ValueError("Empty story")

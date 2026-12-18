@@ -55,7 +55,7 @@ class Scenes(Output):
 
 
 class Clips(Output):
-    narrations: list[str] = Field(min_length=1)
+    narrations: list[list[str]] = Field(min_length=1)
 
 
 MODEL = "gpt-6.2-sol"
@@ -192,9 +192,15 @@ class Language:
             {"script": script},
             Scenes,
         )
-        return self.ask(
+        groups = self.ask(
             "클립 분리",
-            "각 장면의 내레이션을 순서대로 짧은 자막 단위로 나누세요. 번호와 지문은 생략하세요.",
+            "장면마다 내레이션을 짧은 클립으로 나누세요. 입력 순서대로 장면당 하나의 비어 있지 않은 배열에 담으세요. 단어를 바꾸거나 생략하지 마세요.",
             scenes.model_dump(),
             Clips,
         ).narrations
+        if len(groups) != len(scenes.scenes) or not all(groups):
+            raise PublicError("장면과 클립 수가 맞지 않습니다.")
+        for scene, clips in zip(scenes.scenes, groups):
+            if "".join(scene.split()) != "".join("".join(clips).split()):
+                raise PublicError("장면과 클립 내용이 다릅니다.")
+        return scenes.scenes, groups

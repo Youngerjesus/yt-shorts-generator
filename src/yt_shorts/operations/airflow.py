@@ -1,6 +1,7 @@
 """Airflow bindings. Importing a DAG does not open a database or browser."""
 
 import logging
+from airflow.exceptions import AirflowSkipException
 from datetime import datetime, timedelta, timezone
 
 from airflow.providers.standard.operators.empty import EmptyOperator
@@ -11,7 +12,14 @@ from airflow.providers.standard.operators.python import (
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 from airflow.sdk import DAG, Param
 
-from .workers import PREPROCESS, PRODUCTION, Simulation, execute, runtime
+from .workers import (
+    PREPROCESS,
+    PRODUCTION,
+    TEXT_PRODUCTION,
+    Simulation,
+    execute,
+    runtime,
+)
 
 CRAWL = "raw_story_crawl_dag"
 PREP = "story_preprocessing_pipeline"
@@ -22,8 +30,10 @@ LOG = logging.getLogger(__name__)
 
 
 def _run(ti, params, run_id, **context):
-    store, provider = runtime()
     stage = ti.task_id
+    if stage == "create_images":
+        raise AirflowSkipException("이미지 생성 SKIP")
+    store, provider = runtime()
     expected = None
     if stage == "fetch_new_raw_stories":
         expected = ti.xcom_pull(task_ids="get_high_watermark")["position"]
@@ -36,6 +46,7 @@ def _run(ti, params, run_id, **context):
             params,
             expected=expected,
             manual=ti.dag_id == MANUAL,
+            production=TEXT_PRODUCTION,
         )
     except Exception as exc:
         # Avoid exposing provider responses or source data in task logs.
@@ -166,7 +177,13 @@ def assets_dag(*, manual):
         previous = decide
         for name in PRODUCTION:
             timeout = (3 if manual else 2) if name == "create_images" else 1
-            current = _task(name, execution_timeout=timedelta(hours=timeout))
+            current = _task(
+                name,
+                execution_timeout=timedelta(hours=timeout),
+                trigger_rule=JOIN if name == "create_assets" else "all_success",
+            )
+            if name == "create_assets":
+                dag.get_task("create_scenes") >> current
             previous >> current
             previous = current
         if not manual:

@@ -16,12 +16,15 @@ x-airflow: &airflow
     AIRFLOW__CELERY__BROKER_URL: redis://:${BROKER_PASSWORD:?run init_env.py}@redis:6379/0
     AIRFLOW__CELERY__WORKER_CONCURRENCY: "2"
     AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
-    SHORTS_PROVIDER: simulation
+    SHORTS_PROVIDER: local
+    SHORTS_MONGO_URI: mongodb://shorts:${MONGO_PASSWORD:?run init_env.py}@mongo:27017/shorts?replicaSet=shorts&directConnection=true
     SHORTS_STATE_DIR: /opt/airflow/state
   volumes:
     - logs:/opt/airflow/logs
     - state:/opt/airflow/state
   depends_on: &started
+    mongo:
+      condition: service_healthy
     postgres:
       condition: service_healthy
     redis:
@@ -31,6 +34,50 @@ x-airflow: &airflow
   restart: unless-stopped
 
 services:
+  mongo:
+    image: mongo:8.0
+    mem_limit: 1g
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?run init_env.py}
+      APP_PASSWORD: ${MONGO_PASSWORD:?run init_env.py}
+    volumes:
+      - documents:/data/db
+    ports:
+      - "127.0.0.1::27017"
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        if [ ! -f /data/db/replica.key ]; then
+          umask 077
+          openssl rand -base64 512 > /data/db/replica.key
+          chown mongodb:mongodb /data/db/replica.key
+        fi
+        exec docker-entrypoint.sh mongod --wiredTigerCacheSizeGB 0.25 --oplogSize 64 --bind_ip_all --replSet shorts --keyFile /data/db/replica.key
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          mongosh --quiet --eval '
+            const admin = db.getSiblingDB("admin");
+            admin.auth("admin", process.env.MONGO_INITDB_ROOT_PASSWORD);
+            const hello = admin.hello();
+            if (!hello.setName) {
+              rs.initiate({_id:"shorts",members:[{_id:0,host:"mongo:27017"}]});
+              quit(1);
+            }
+            if (!hello.isWritablePrimary) quit(1);
+            const app = db.getSiblingDB("shorts");
+            if (!app.getUser("shorts")) {
+              app.createUser({user:"shorts", pwd:process.env.APP_PASSWORD, roles:["readWrite"]});
+            }'
+      interval: 10s
+      start_period: 30s
+      timeout: 8s
+      retries: 15
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:
@@ -108,6 +155,7 @@ services:
     stop_grace_period: 1m
 
 volumes:
+  documents:
   metadata:
   logs:
   state:

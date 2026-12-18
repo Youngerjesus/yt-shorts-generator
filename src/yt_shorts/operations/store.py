@@ -200,3 +200,26 @@ class Store:
             if updated.rowcount != 1:
                 raise RuntimeError("Concurrent batch already committed")
             db.execute("UPDATE batches SET finished=1 WHERE run=?", (run,))
+
+    def snapshot(self, stage):
+        with self.connection() as db:
+            if stage == "run_crawler":
+                row = db.execute(
+                    "SELECT payload FROM queue WHERE stream='raw'"
+                ).fetchone()
+            else:
+                row = db.execute(
+                    "SELECT payload FROM results WHERE stage=?", (stage,)
+                ).fetchone()
+            return json.loads(row[0])
+
+
+def open_store(path, scope):
+    import os
+
+    uri = os.environ.get("SHORTS_MONGO_URI")
+    if uri:
+        from .mongo import MongoStore
+
+        return MongoStore(path, uri, scope)
+    return Store(path)

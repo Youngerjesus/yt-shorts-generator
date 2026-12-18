@@ -9,10 +9,7 @@ from .progress import LABELS
 
 def snapshot(store, stage, summary, provider):
     if stage == "run_crawler":
-        with store.connection() as db:
-            raw = json.loads(
-                db.execute("SELECT payload FROM queue WHERE stream='raw'").fetchone()[0]
-            )
+        raw = store.snapshot(stage)
         stats = provider.collection
         return (
             f"후보 {stats['candidates']}건 · 중복 {stats['duplicates']}건 · 저장 {summary['count']}건",
@@ -28,21 +25,19 @@ def snapshot(store, stage, summary, provider):
         position = store.position(stream)
         suffix = f" · 클립 {summary['clips']}개 검사 통과" if "clips" in summary else ""
         return f"{stream} 처리 위치 {position}{suffix}", {"position": position}
-    with store.connection() as db:
-        row = db.execute(
-            "SELECT payload FROM results WHERE stage=?", (stage,)
-        ).fetchone()
-    output = json.loads(row[0])
+    output = store.snapshot(stage)
     if stage == "preprocess_stories":
         return f"본문 {len(output['text'])}자 · 이미지 설명 생략", output
     if stage == "identify_stories":
         mode = "이야기 판정 통과" if provider.language else "규칙으로 분리"
         return f"{len(output['sentences'])}문장 · {mode}", {
-            "sentences": output["sentences"]
+            "sentences": output["sentences"],
+            **output["classification"],
         }
     if stage == "assess_stories":
-        return ("모델 평가 완료" if provider.language else "제목과 문장 유무 확인"), {
-            "valid": output["valid"]
+        return ("모델 평가 완료" if provider.language else "규칙 평가 완료"), {
+            "valid": output["valid"],
+            **output["assessment"],
         }
     if stage == "finalize_stories":
         return f"{output['sentence_count']}문장 저장", {
@@ -53,7 +48,11 @@ def snapshot(store, stage, summary, provider):
     if stage in {"create_scripts", "optimize_story"}:
         return f"대본 {len(' '.join(output['script']))}자", output
     if stage == "create_scenes":
-        return f"자막 클립 {len(output['slides'])}개", {"slides": output["slides"]}
+        return f"자막 클립 {len(output['slides'])}개", {
+            "scenes": output["scenes"],
+            "narrations": output["narrations"],
+            "slides": output["slides"],
+        }
     return f"클립 {len(output['clips'])}개", {"clips": len(output["clips"])}
 
 

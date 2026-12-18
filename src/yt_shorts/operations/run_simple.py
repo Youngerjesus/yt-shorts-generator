@@ -38,4 +38,10 @@ def run(outputs: Path) -> Path:
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]))
+    import asyncio
+    from airflow.settings import dispose_async_engine
+
+    try:
+        run(Path(sys.argv[1]))
+    finally:
+        asyncio.run(dispose_async_engine())

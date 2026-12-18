@@ -6,7 +6,7 @@ from os import environ
 from pathlib import Path
 
 from .crawlers import CrawlerDispatcher, Source
-from .store import Store
+from .store import open_store
 
 
 class Provider:
@@ -60,10 +60,14 @@ def runtime():
     root = Path(environ.get("SHORTS_STATE_DIR", Path.home() / ".yt-shorts"))
     if not all(part.isidentifier() for part in module.split(".")):
         raise ValueError("Invalid provider module")
+    if module == "local":
+        from .simple import Local
+
+        return open_store(root / module / "state.sqlite3", module), Local()
     provider = (
         Simulation() if module == "simulation" else import_module(module).Provider()
     )
-    return Store(root / module / "state.sqlite3"), provider
+    return open_store(root / module / "state.sqlite3", module), provider
 
 
 PREPROCESS = (
@@ -79,6 +83,7 @@ PRODUCTION = (
     "create_images",
     "create_assets",
 )
+TEXT_PRODUCTION = tuple(s for s in PRODUCTION if s != "create_images")
 FILTERS = {"preprocess_stories", "identify_stories", "assess_stories", "filter_stories"}
 
 

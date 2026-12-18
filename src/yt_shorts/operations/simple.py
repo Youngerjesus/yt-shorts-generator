@@ -1,8 +1,6 @@
 """One local input with optional model-based text stages."""
 
-import json
 import os
-import re
 from contextlib import contextmanager
 from dataclasses import asdict
 from hashlib import sha256
@@ -10,25 +8,29 @@ from html import escape
 from pathlib import Path
 from time import perf_counter
 
-from ..contract import Clip, Shorts
-from .cards import preview, split_cards, verify_output
+from ..contract import parse
+from ..pipeline import Generator
+from .cards import preview, verify_output
 from .crawlers import CrawlerDispatcher, Source
 from .language import Language
 from .progress import PublicError, emit, event
 from .report import record_step, write_report
-from .store import Store
-from .workers import PREPROCESS, PRODUCTION, Provider, execute
+from .store import open_store
+from .workers import PREPROCESS, PRODUCTION, TEXT_PRODUCTION, Provider, execute
 
 
 class Simple(Provider):
-    def __init__(self, source: Path, folder: Path):
+    def __init__(self, source: Path, folder: Path, *, language=...):
         self.source = source
         self.folder = folder
         self.collection = {}
         mode = os.environ.get("SHORTS_LLM", "off")
         if mode not in {"off", "openai"}:
             raise PublicError("지원하지 않는 모델 설정입니다.")
-        self.language = Language() if mode == "openai" else None
+        self.language = (
+            (Language() if mode == "openai" else None) if language is ... else language
+        )
+        self.generator = Generator(self.language)
 
     def accept(self, data):
         length = len("".join(data["text"].split()))
@@ -68,7 +70,11 @@ class Simple(Provider):
                 raise PublicError("HTML에는 게시물 한 건만 넣어 주세요.")
         dispatcher = CrawlerDispatcher(accept=self.accept)
         dispatcher.register(
-            "local", Source("https://local.invalid/", lambda _: content)
+            "local-" + sha256(content.encode()).hexdigest(),
+            Source(
+                "https://local.invalid/",
+                lambda _: content,
+            ),
         )
         yield dispatcher
         self.collection.update(asdict(dispatcher.stats))
@@ -78,84 +84,56 @@ class Simple(Provider):
         )
 
     def process(self, stage, data, key):
-        title = data["title"]
-        if stage == "preprocess_stories":
-            emit(
-                "        ↳ 텍스트 전용 · 외부 이미지 다운로드 및 이미지 설명 호출 생략"
-            )
-            return {
-                "title": " ".join(title.split()),
-                "text": "\n".join(
-                    " ".join(line.split())
-                    for line in data["text"].splitlines()
-                    if line.strip()
-                ),
-            }
-        if stage == "identify_stories":
-            parts = re.split(r"(?<=[.!?。！？])\s+|[\r\n]+", data["text"])
-            result = {
-                "title": title,
-                "sentences": [s.strip() for s in parts if s.strip()],
-            }
-            emit(f"        ↳ 본문 분리 · {len(result['sentences'])}문장")
-            if self.language:
-                decision = self.language.classify(title, data["text"])
-                if not decision.is_story:
-                    raise PublicError(
-                        "이야기로 분류되지 않아 평가와 제작을 중단했습니다."
-                    )
-                result["classification"] = decision.model_dump()
-            return result
-        if stage == "assess_stories":
-            if self.language:
-                assessment = self.language.assess(" ".join(data["sentences"]))
-                emit(
-                    f"        ↳ 적합도 {assessment.score}/5 · 제작 {'적합' if assessment.eligible else '부적합'}"
-                )
-                return {
-                    **data,
-                    "assessment": assessment.model_dump(),
-                    "valid": assessment.eligible,
-                }
-            return {**data, "valid": bool(title and data["sentences"])}
-        if stage == "finalize_stories":
-            return {**data, "sentence_count": len(data["sentences"])}
-        if stage == "filter_stories":
-            return data if data["valid"] and data["sentence_count"] else None
-        if stage == "create_scripts":
-            if self.language:
-                return self.language.script(" ".join(data["sentences"]))
-            return {"title": title, "script": data["sentences"]}
-        if stage == "optimize_story":
-            if self.language:
-                return {
-                    "title": title,
-                    "script": [self.language.revise(" ".join(data["script"]))],
-                }
-            return {
-                "title": title,
-                "script": [" ".join(s.split()) for s in data["script"]],
-            }
-        if stage == "create_scenes":
-            lines = (
-                self.language.clips(" ".join(data["script"]))
-                if self.language
-                else data["script"]
-            )
-            return {"title": title, "slides": split_cards(lines)}
+        result = self.generator.process(stage, data)
+        if result is None and stage == "identify_stories":
+            raise PublicError("이야기로 분류되지 않아 평가와 제작을 중단했습니다.")
         if stage == "create_assets":
             self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            shorts = Shorts(
-                title, tuple(Clip(tuple(lines), None) for lines in data["slides"])
-            )
-            serialized = shorts.to_json()
+            shorts = parse(result)
             (self.folder / "shorts.json").write_text(
-                serialized + "\n", encoding="utf-8"
+                shorts.to_json() + "\n", encoding="utf-8"
             )
             (self.folder / "index.html").write_text(preview(shorts), encoding="utf-8")
             verify_output(self.folder)
-            return json.loads(serialized)
-        raise NotImplementedError(stage)
+        return result
+
+
+class Local(Simple):
+    """Operational DAG provider. Store each result in the queue, not a shared output file."""
+
+    def __init__(self):
+        source = Path(
+            os.environ.get(
+                "SHORTS_INPUT",
+                Path(__file__).resolve().parents[3] / "examples/story.html",
+            )
+        )
+        super().__init__(source, None, language=None)
+
+    def manual_items(self, run):
+        path = Path(os.environ.get("SHORTS_MANUAL_INPUT", self.source))
+        content = path.read_text(encoding="utf-8-sig")
+        if path.suffix == ".html":
+            from .crawlers import crawl_pages
+
+            records = next(
+                crawl_pages(Source("https://local.invalid/", lambda _: content), 1)
+            )
+            if len(records) != 1:
+                raise ValueError("Expected one manual story")
+            data = records[0][1]
+        else:
+            title, _, body = content.partition("\n")
+            data = {"title": title, "text": body}
+        for stage in PREPROCESS:
+            data = self.generator.process(stage, data)
+            if not data:
+                return
+        if data["valid"]:
+            yield sha256(content.encode()).hexdigest(), data
+
+    def process(self, stage, data, key):
+        return self.generator.process(stage, data)
 
 
 def simple_paths(run_id):
@@ -170,7 +148,9 @@ def simple_task(ti, run_id, **context):
         from airflow.exceptions import AirflowSkipException
 
         db, _ = simple_paths(run_id)
-        reason = record_step(Store(db), stage, {}, 0, None, skipped=True)
+        reason = record_step(
+            open_store(db, db.parent.name), stage, {}, 0, None, skipped=True
+        )
         event(stage, "SKIP", reason)
         raise AirflowSkipException(reason)
     event(stage, "시작")
@@ -191,7 +171,7 @@ def _execute(ti, run_id):
         )
     )
     db, folder = simple_paths(run_id)
-    store = Store(db)
+    store = open_store(db, db.parent.name)
     stage = ti.task_id
     expected = None
     if stage == "fetch_new_raw_stories":
@@ -214,15 +194,33 @@ def _execute(ti, run_id):
         raise PublicError("처리할 게시물이 정확히 한 건이어야 합니다.")
     if stage == "update_watermark":
         summary["clips"] = len(verify_output(folder).clips)
+        if hasattr(store, "archive"):
+            try:
+                saved = store.archive.read(store.scope)
+            except KeyError:
+                pass
+            else:
+                for name in ("index.html", "shorts.json"):
+                    if saved[name] != (folder / name).read_bytes():
+                        raise PublicError("보관한 결과와 현재 결과가 다릅니다.")
+                for name in ("process.html", "process.json"):
+                    (folder / name).write_bytes(saved[name])
+                event(stage, "완료", "GridFS 검증 결과 복구")
+                return summary
     elapsed = perf_counter() - started
     details = record_step(store, stage, summary, elapsed, provider)
     if stage == STAGES[-1]:
         write_report(store, folder, STAGES)
+        if hasattr(store, "archive"):
+            names = ("index.html", "shorts.json", "process.json", "process.html")
+            store.archive.save(
+                store.scope, {name: (folder / name).read_bytes() for name in names}
+            )
+            emit(f"        ↳ MongoDB · GridFS 결과 4개 확인 · {store.scope}")
     event(stage, "완료", f"{details} · {perf_counter() - started:.2f}초")
     return summary
 
 
-TEXT_PRODUCTION = tuple(stage for stage in PRODUCTION if stage != "create_images")
 RAW_STAGES = (
     "run_crawler",
     "get_high_watermark",

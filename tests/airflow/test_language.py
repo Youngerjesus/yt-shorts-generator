@@ -58,7 +58,7 @@ class ModelRun(unittest.TestCase):
             "Selection": {"choice": "second", "reason": "<script> 선택"},
             "Title": {"title": "정원의 새"},
             "Scenes": {"scenes": ["새가 왔다."]},
-            "Clips": {"narrations": ["새가", "왔다."]},
+            "Clips": {"narrations": [["새가", "왔다."]]},
         }
 
         def respond(url, **kwargs):
@@ -155,3 +155,17 @@ class ModelRun(unittest.TestCase):
             )
             with self.assertRaises(PublicError):
                 Language().screen("예제")
+
+    def test_scene_correspondence(self):
+        from yt_shorts.operations.language import Scenes, Clips
+
+        model = Language()
+        for groups in [[["둘"], ["하나"]], [["하나"], ["셋"]], [["하나"]]]:
+            with patch.object(
+                model,
+                "ask",
+                side_effect=[Scenes(scenes=["하나", "둘"]), Clips(narrations=groups)],
+            ):
+                with self.assertRaises(PublicError):
+                    model.clips("하나 둘")
+        self.post.assert_not_called()

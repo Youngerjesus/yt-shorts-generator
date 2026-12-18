@@ -3,6 +3,7 @@
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -32,6 +33,11 @@ def main():
     parser.add_argument(
         "--min-chars", type=int, default=1, help="공백을 제외한 최소 본문 길이"
     )
+    parser.add_argument(
+        "--mongo",
+        action="store_true",
+        help="로컬 Compose의 MongoDB와 GridFS에 실행 자료 보관",
+    )
     args = parser.parse_args()
     if args.min_chars < 1:
         parser.error("--min-chars 값은 1 이상이어야 합니다.")
@@ -51,7 +57,7 @@ def main():
             python,
             "-I",
             "-c",
-            "from importlib.util import find_spec; assert all(find_spec(p) for p in ('airflow','bs4','dotenv','httpx','pydantic'))",
+            "from importlib.util import find_spec; assert all(find_spec(p) for p in ('airflow','bs4','dotenv','httpx','pydantic','pymongo'))",
         ],
         stderr=subprocess.DEVNULL,
     ):
@@ -73,6 +79,40 @@ def main():
             "SHORTS_STATE_DIR": str(home / "state"),
             "SHORTS_INPUT": str(source),
         }
+        if args.mongo and os.environ.get("SHORTS_MONGO_URI"):
+            uri = os.environ["SHORTS_MONGO_URI"]
+            if not re.fullmatch(
+                r"mongodb://127\.0\.0\.1:[0-9]+/shorts\?directConnection=true&replicaSet=shorts",
+                uri,
+            ):
+                parser.error(
+                    "로컬 임시 MongoDB만 허용합니다. SHORTS_MONGO_URI 설정을 확인하세요."
+                )
+            env["SHORTS_MONGO_URI"] = uri
+            print("MongoDB 사용 · 로컬 임시 저장소에 기록합니다.", flush=True)
+        elif args.mongo:
+            compose = ROOT / ".runtime/compose.env"
+            command = [
+                "docker",
+                "compose",
+                "--env-file",
+                str(compose),
+                "port",
+                "mongo",
+                "27017",
+            ]
+            port = subprocess.check_output(command, cwd=ROOT, text=True).strip()
+            if not port.startswith("127.0.0.1:") or not port.split(":")[1].isdigit():
+                parser.error("로컬 MongoDB 주소를 확인하세요.")
+            password = next(
+                line.split("=", 1)[1]
+                for line in compose.read_text().splitlines()
+                if line.startswith("MONGO_PASSWORD=")
+            )
+            env["SHORTS_MONGO_URI"] = (
+                f"mongodb://shorts:{password}@{port}/shorts?replicaSet=shorts&directConnection=true"
+            )
+            print("MongoDB 사용 · 원문과 결과를 로컬 볼륨에 보관합니다.", flush=True)
         print("Airflow 준비 · 격리된 로컬 DB 초기화", flush=True)
         result = subprocess.run(
             [python, "-m", "airflow", "db", "migrate"],
