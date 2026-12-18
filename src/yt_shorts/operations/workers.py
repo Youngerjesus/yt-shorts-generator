@@ -82,7 +82,17 @@ PRODUCTION = (
 FILTERS = {"preprocess_stories", "identify_stories", "assess_stories", "filter_stories"}
 
 
-def execute(store, provider, run, stage, params, expected=None, manual=False):
+def execute(
+    store,
+    provider,
+    run,
+    stage,
+    params,
+    expected=None,
+    manual=False,
+    *,
+    production=PRODUCTION,
+):
     """Execute one retryable task and return counts only."""
     if stage == "run_crawler":
         with provider.sources() as dispatcher:
@@ -105,7 +115,7 @@ def execute(store, provider, run, stage, params, expected=None, manual=False):
         store.finish(run, PREPROCESS[-1], "ready")
         return {"count": store.inserted("ready", run)}
     if stage == "update_watermark":
-        store.finish(run, PRODUCTION[-1], "assets")
+        store.finish(run, production[-1], "assets")
         return {"count": store.inserted("assets", run)}
 
     def process(name, data, key):
@@ -117,14 +127,14 @@ def execute(store, provider, run, stage, params, expected=None, manual=False):
     sequence = (
         PREPROCESS
         if stage in PREPROCESS
-        else (PRODUCTION if manual else ("filter_stories", *PRODUCTION))
+        else (production if manual else ("filter_stories", *production))
     )
     index = sequence.index(stage)
     previous = sequence[index - 1] if index else None
     count = store.apply(run, stage, previous, process)
-    if manual and stage == PRODUCTION[-1]:
+    if manual and stage == production[-1]:
         store.finish(run, stage, "assets")
     if stage == "filter_stories" and not count and store.items(run):
         # A fully rejected batch must not starve later items.
-        store.finish(run, PRODUCTION[-1], "assets")
+        store.finish(run, production[-1], "assets")
     return {"count": count}

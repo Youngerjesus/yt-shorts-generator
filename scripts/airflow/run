@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Airflow로 로컬 원고에서 세로 카드와 쇼츠 JSON을 만듭니다."
+        description="Airflow로 로컬 원고에서 자막 미리보기와 쇼츠 JSON을 만듭니다."
     )
     parser.add_argument(
         "source",

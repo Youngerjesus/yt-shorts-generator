@@ -16,7 +16,8 @@ def run(outputs: Path) -> Path:
     result = dag.test()
     states = {task.task_id: task.state for task in result.get_task_instances()}
     for stage in STAGES:
-        if states.get(stage) != "success":
+        expected = "skipped" if stage == "create_images" else "success"
+        if states.get(stage) != expected:
             emit(f"Airflow 태스크 미완료 · {stage}")
             raise RuntimeError("Incomplete execution")
     if result.state != "success":
@@ -28,7 +29,9 @@ def run(outputs: Path) -> Path:
             raise RuntimeError("Empty report")
     target = outputs / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8])
     folder.rename(target)
-    emit(f"완료 · 태스크 {len(states)}개 · 카드 {len(shorts.clips)}장")
+    emit(
+        f"완료 · 성공 {len(states) - 1}개 · 이미지 생성 SKIP 1개 · 클립 {len(shorts.clips)}개"
+    )
     for name in ("index.html", "process.html", "shorts.json", "process.json"):
         emit(str(target / name))
     return target

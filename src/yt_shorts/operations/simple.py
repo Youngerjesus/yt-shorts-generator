@@ -10,8 +10,8 @@ from html import escape
 from pathlib import Path
 from time import perf_counter
 
-from ..contract import Clip, Shorts, parse
-from .cards import card, preview, split_cards, verify_output
+from ..contract import Clip, Shorts
+from .cards import preview, split_cards, verify_output
 from .crawlers import CrawlerDispatcher, Source
 from .language import Language
 from .progress import PublicError, emit, event
@@ -143,24 +143,18 @@ class Simple(Provider):
                 else data["script"]
             )
             return {"title": title, "slides": split_cards(lines)}
-        if stage == "create_images":
-            slides = data["slides"]
-            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-            clips = []
-            for i, lines in enumerate(slides, 1):
-                image = f"clip-{i:03d}"
-                svg = card(title, lines, i, len(slides))
-                (self.folder / f"{image}.svg").write_text(svg, encoding="utf-8")
-                clips.append(Clip(tuple(lines), image))
-            return json.loads(Shorts(title, tuple(clips)).to_json())
         if stage == "create_assets":
-            shorts = parse(data)
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            shorts = Shorts(
+                title, tuple(Clip(tuple(lines), None) for lines in data["slides"])
+            )
+            serialized = shorts.to_json()
             (self.folder / "shorts.json").write_text(
-                shorts.to_json() + "\n", encoding="utf-8"
+                serialized + "\n", encoding="utf-8"
             )
             (self.folder / "index.html").write_text(preview(shorts), encoding="utf-8")
             verify_output(self.folder)
-            return data
+            return json.loads(serialized)
         raise NotImplementedError(stage)
 
 
@@ -172,6 +166,13 @@ def simple_paths(run_id):
 
 def simple_task(ti, run_id, **context):
     stage = ti.task_id
+    if stage == "create_images":
+        from airflow.exceptions import AirflowSkipException
+
+        db, _ = simple_paths(run_id)
+        reason = record_step(Store(db), stage, {}, 0, None, skipped=True)
+        event(stage, "SKIP", reason)
+        raise AirflowSkipException(reason)
     event(stage, "시작")
     try:
         return _execute(ti, run_id)
@@ -205,6 +206,7 @@ def _execute(ti, run_id):
         stage,
         {"limit_page": 1, "batch_size": 1},
         expected=expected,
+        production=TEXT_PRODUCTION,
     )
     if summary.get("count", 1) != 1:
         if stage == "filter_stories":
@@ -220,6 +222,7 @@ def _execute(ti, run_id):
     return summary
 
 
+TEXT_PRODUCTION = tuple(stage for stage in PRODUCTION if stage != "create_images")
 RAW_STAGES = (
     "run_crawler",
     "get_high_watermark",

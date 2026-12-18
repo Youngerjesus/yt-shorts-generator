@@ -187,6 +187,9 @@ def simple_dag():
             current = PythonOperator(
                 task_id=stage,
                 python_callable=simple_task,
+                trigger_rule="none_failed"
+                if stage == "create_assets"
+                else "all_success",
                 show_return_value_in_logs=False,
             )
             if previous is not None:

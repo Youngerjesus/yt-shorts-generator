@@ -16,7 +16,7 @@ LABELS = {
     "create_scripts": "대본과 제목 작성",
     "optimize_story": "대본 다듬기",
     "create_scenes": "장면과 클립 구성",
-    "create_images": "세로 카드 제작",
+    "create_images": "이미지 생성",
     "create_assets": "클립 JSON과 미리보기 조립",
     "update_watermark": "결과 저장과 최종 검사",
 }

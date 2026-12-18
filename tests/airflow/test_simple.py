@@ -4,7 +4,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-from xml.etree import ElementTree
 
 from yt_shorts.contract import read
 from yt_shorts.operations.cards import split_cards, verify_output
@@ -30,7 +29,8 @@ class SimpleRun(unittest.TestCase):
             self.assertEqual(shorts.title, "산책 & 발견")
             self.assertEqual(len(shorts.clips), 2)
             self.assertEqual(" ".join(shorts.clips[1].subtitles), "구름이 <둘> 보였다!")
-            self.assertEqual(len(list(output.glob("*.svg"))), 2)
+            self.assertTrue(all(clip.image is None for clip in shorts.clips))
+            self.assertFalse(list(output.glob("*.svg")))
             preview = (output / "index.html").read_text(encoding="utf-8")
             self.assertIn("산책 &amp; 발견", preview)
             self.assertIn('href="process.html"', preview)
@@ -44,16 +44,17 @@ class SimpleRun(unittest.TestCase):
             self.assertIn(
                 "&lt;둘&gt;", (output / "process.html").read_text(encoding="utf-8")
             )
-            for clip in shorts.clips:
-                svg = output / f"{clip.image}.svg"
-                self.assertIn(svg.name, preview)
-                root = ElementTree.parse(svg).getroot()
-                self.assertEqual(
-                    (root.get("width"), root.get("height")), ("1080", "1920")
-                )
-                self.assertTrue(
-                    all(line in "".join(root.itertext()) for line in clip.subtitles)
-                )
+            self.assertNotIn("<img", preview)
+            self.assertIn("&lt;둘&gt;", preview)
+            self.assertIn("이미지 생성 SKIP", preview)
+            self.assertEqual(
+                [
+                    step["stage"]
+                    for step in report["steps"]
+                    if step["status"] == "skipped"
+                ],
+                ["create_images"],
+            )
             (output / "clip-001.svg").write_text("<svg/>", encoding="utf-8")
             with self.assertRaises(ValueError):
                 verify_output(output)

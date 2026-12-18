@@ -1,4 +1,4 @@
-"""Self-contained vertical title cards and a local contact sheet."""
+"""Text previews and verification of earlier SVG card runs."""
 
 from html import escape
 from pathlib import Path
@@ -68,6 +68,25 @@ def split_cards(sentences: list[str]) -> list[list[str]]:
 
 
 def preview(shorts: Shorts) -> str:
+    if all(clip.image is None for clip in shorts.clips):
+        title = escape(shorts.title)
+        rows = "".join(
+            f"<li><span>{index:02d}</span><div>{'<br>'.join(map(escape, clip.subtitles))}</div></li>"
+            for index, clip in enumerate(shorts.clips, 1)
+        )
+        return f"""<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{title}</title>
+<style>
+body{{margin:4rem auto;padding:0 5vw 8vh;max-width:820px;background:#f6f6f1;color:#183735;font:16px/1.6 system-ui,sans-serif;overflow-wrap:anywhere}}
+a,span{{color:#096d61}}h1{{letter-spacing:-.045em;line-height:1.25}}
+ol{{padding:0;border-radius:14px;background:#fff;border:1px solid #d6e2da}}
+li{{list-style:none;display:flex;gap:2rem;padding:20px 24px;font-size:1.2rem}}
+li+li{{border-top:1px solid #d6e2da}}span{{font-weight:650;font-variant-numeric:tabular-nums}}
+</style>
+<nav><a href="process.html">제작 과정</a>　<a href="shorts.json">JSON 보기</a></nav>
+<h1>{title}</h1><p>자막 클립 {len(shorts.clips)}개 · 이미지 생성 SKIP</p>
+<ol>{rows}</ol></html>"""
     images = "".join(
         f'<img src="{clip.image}.svg" alt="{escape(" ".join(clip.subtitles))}">'
         for clip in shorts.clips
@@ -91,6 +110,10 @@ def verify_output(folder: Path) -> Shorts:
     shorts = read(folder / "shorts.json")
     if (folder / "index.html").read_text(encoding="utf-8") != preview(shorts):
         raise ValueError("Preview does not match the story")
+    if all(clip.image is None for clip in shorts.clips):
+        if any(folder.glob("*.svg")):
+            raise ValueError("Unexpected image in text-only output")
+        return shorts
     for i, clip in enumerate(shorts.clips, 1):
         if clip.image != f"clip-{i:03d}":
             raise ValueError("Missing or unordered image reference")

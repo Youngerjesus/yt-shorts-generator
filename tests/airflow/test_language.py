@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
+from airflow.exceptions import AirflowSkipException
 
 from yt_shorts.operations.language import Language
 from yt_shorts.operations.progress import LABELS, PublicError
@@ -96,7 +97,11 @@ class ModelRun(unittest.TestCase):
         self.post.side_effect = respond
         self.assertEqual(tuple(LABELS), STAGES)
         for stage in STAGES:
-            self.task(stage)
+            if stage == "create_images":
+                with self.assertRaises(AirflowSkipException):
+                    self.task(stage)
+            else:
+                self.task(stage)
         folder = simple_paths("example")[1]
         report = json.loads((folder / "process.json").read_text())
         self.assertEqual(report["model"], "gpt-6.2-sol")
@@ -111,7 +116,12 @@ class ModelRun(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn("<script>", html)
         progress = self.log.read_text()
-        self.assertEqual(progress.count("] 완료"), 15)
+        self.assertEqual(progress.count("] 완료"), 14)
+        self.assertIn("[13/15] SKIP  이미지 생성", progress)
+        self.assertIn("이미지 생성 · SKIP", html)
+        self.assertEqual(report["steps"][12]["status"], "skipped")
+        self.assertEqual(report["steps"][12]["calls"], [])
+        self.assertFalse(list(folder.glob("*.svg")))
         self.assertNotIn("마당", progress)
         self.assertNotIn("test-only", progress + html + str(report))
         self.assertNotIn("instructions", str(report))

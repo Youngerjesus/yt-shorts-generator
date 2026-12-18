@@ -26,7 +26,7 @@ def snapshot(store, stage, summary, provider):
     if stage in {"update_high_watermark", "update_watermark"}:
         stream = "raw" if stage == "update_high_watermark" else "ready"
         position = store.position(stream)
-        suffix = f" · 카드 {summary['clips']}장 검사 통과" if "clips" in summary else ""
+        suffix = f" · 클립 {summary['clips']}개 검사 통과" if "clips" in summary else ""
         return f"{stream} 처리 위치 {position}{suffix}", {"position": position}
     with store.connection() as db:
         row = db.execute(
@@ -53,20 +53,24 @@ def snapshot(store, stage, summary, provider):
     if stage in {"create_scripts", "optimize_story"}:
         return f"대본 {len(' '.join(output['script']))}자", output
     if stage == "create_scenes":
-        return f"카드 {len(output['slides'])}장으로 배치", {"slides": output["slides"]}
+        return f"자막 클립 {len(output['slides'])}개", {"slides": output["slides"]}
     return f"클립 {len(output['clips'])}개", {"clips": len(output["clips"])}
 
 
-def record_step(store, stage, summary, elapsed, provider):
-    detail, output = snapshot(store, stage, summary, provider)
+def record_step(store, stage, summary, elapsed, provider, *, skipped=False):
+    if skipped:
+        detail, output = "텍스트 전용 실행 · 이미지 파일 및 API 호출 없음", {}
+    else:
+        detail, output = snapshot(store, stage, summary, provider)
     step = dict(
         stage=stage,
+        status="skipped" if skipped else "success",
         label=LABELS[stage],
         seconds=round(elapsed, 3),
         detail=detail,
         summary=summary,
         output=output,
-        calls=provider.language.events if provider.language else [],
+        calls=provider.language.events if provider and provider.language else [],
     )
     (store.path.parent / f"{stage}.json").write_text(
         json.dumps(step, ensure_ascii=False), encoding="utf-8"
@@ -79,7 +83,7 @@ FIELDS = {
     "text": "본문",
     "sentences": "문장",
     "script": "대본",
-    "slides": "카드별 자막",
+    "slides": "클립별 자막",
     "reason": "이유",
     "story_type": "이야기 유형",
     "score": "점수 (5점 만점)",
@@ -146,7 +150,8 @@ def write_report(store, folder, stages):
             for call in step["calls"]
         )
         expanded = " open" if i in {1, 4, 5, 6} else ""
-        sections.append(f"""<details{expanded}><summary>{i:02d}　{escape(step["label"])}
+        badge = " · SKIP" if step["status"] == "skipped" else ""
+        sections.append(f"""<details{expanded}><summary>{i:02d}　{escape(step["label"])}{badge}
         <small>{escape(step["detail"])} · {step["seconds"]:.2f}초</small></summary>
         <section><code>{step["stage"]}</code>{fields(step["output"])}{calls}</section></details>""")
     html = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
@@ -161,7 +166,7 @@ small,code{{display:block;color:#45685f;font-weight:400}}small{{padding-left:20p
 section{{border-top:1px solid #dde6df;padding:18px 24px}}code{{margin-bottom:14px}}
 p,ol{{white-space:pre-wrap;margin:4px 0 16px}}h3{{border-top:1px dashed #c1d5d1;padding-top:14px}}
 </style>
-<nav><a href="index.html">카드 보기</a>　<a href="process.json">과정 JSON</a></nav>
+<nav><a href="index.html">자막 보기</a>　<a href="process.json">과정 JSON</a></nav>
 <h1>쇼츠 제작 과정</h1><p>{len(steps)}단계 · {mode}</p>
 <p>단계를 펼치면 처리 결과와 모델의 선택 이유를 볼 수 있습니다. 이 파일에는 원고와 중간 결과가 포함됩니다.</p>
 <main>{"".join(sections)}</main></html>"""
