@@ -17,8 +17,15 @@
 
 기본 실행에서 `assets`에는 모의 실행 기록만 들어간다. 실제 제작과 기존 출력 변환은 별도 구현 영역이다.
 
-```text
-Generator.generate 또는 import_assets → Shorts → JSON → Figma 검사 화면
-```
+## Figma로 넘기기
 
-공개 예제는 `Shorts`에 해당하는 JSON부터 시작한다. Python `check`와 Figma 검사 화면은 같은 파일을 독립적으로 검증한다. `FigmaBridge`는 MCP 연동을 위한 빈 인터페이스다. 실제 프레임 구성과 이미지 출력은 구현되어 있지 않다.
+간편 실행의 `shorts.json`과 [가상 예제](../examples/shorts.json)는 같은 형식을 쓴다. Python `check`와 Figma 검사 화면은 이 형식을 각각 검증한다. `Generator.generate`, `import_assets`와 `FigmaBridge`에는 원본 제작·변환·연동 구현이 비어 있다.
+
+별도 [Figma MCP 확장](figma-mcp.md)을 이용한 반자동 제작은 다음 순서로 진행한다.
+
+```text
+대본 → 장면 → 클립별 자막 ─┐
+준비한 장면 이미지 ─────────┴→ 사람이 자막과 이미지 짝 확인
+                            → MCP로 Figma 인스턴스에 배치
+                            → 화면 검수 → PNG 내보내기
+```

@@ -13,7 +13,7 @@ JSON을 검사하고 클립 개수를 표시한다. 프레임 구성, 생성과 
 화면이 `check` 메시지를 보내면 플러그인은 `checked`와 클립 수 또는 `invalid`를 반환한다. `render`는 현재 `unavailable`로 응답한다.
 
 ## 관계
-`examples/shorts.json`을 Python 모듈과 공유한다. MCP 서버나 외부 도메인을 사용하지 않는다.
+`examples/shorts.json`을 Python 모듈과 공유한다. 이 검사 화면은 MCP 서버나 외부 도메인을 사용하지 않는다. 자막과 이미지를 실제 화면에 배치하려면 [별도 Figma MCP 확장 안내](../../docs/figma-mcp.md)를 참고한다.
 
 ## 제약·불변조건
 실제 플러그인 ID는 저장소에 두지 않는다. 형식 검사는 캔버스에 노드를 생성하지 않는다.

@@ -53,6 +53,12 @@ scripts/airflow/run examples/story.html --llm openai
 
 [Airflow 운영 안내](docs/airflow.md)에서 15단계별 처리 내용과 모델 호출 횟수, 운영용 DAG 네 개의 재시도와 복구, Docker Compose 사용법을 확인할 수 있습니다.
 
+## 대본에서 Figma 화면까지
+
+간편 실행은 12단계에서 대본을 클립별 자막으로 나눕니다. 오프라인에서는 원문의 문장을 사용하고, OpenAI 모드에서는 다듬은 대본을 장면과 클립으로 나눕니다. 두 모드 모두 한 화면에 최대 세 줄을 배치합니다. `process.html`에서 대본과 자막을 비교하고 `index.html`에서 클립별 줄바꿈을 확인하세요.
+
+반자동 제작에서는 사람이 자막과 그림을 검토한 뒤 별도의 Figma MCP 확장으로 둘을 템플릿에 배치합니다. Kling AI나 Gemini로 준비한 그림을 사용할 수 있습니다. 이 저장소의 Figma 플러그인은 JSON 형식만 검사합니다. [Figma MCP로 쇼츠 화면 만들기](docs/figma-mcp.md)에 이미지 연결 방법과 인스턴스 생성부터 PNG 내보내기까지의 절차를 정리했습니다.
+
 ## JSON 형식만 확인하기
 
 Python 3.11 이상에서 실행합니다. 형식 검사에는 외부 서비스나 API 키가 필요 없습니다.
