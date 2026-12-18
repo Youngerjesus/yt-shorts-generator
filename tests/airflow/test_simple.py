@@ -33,6 +33,17 @@ class SimpleRun(unittest.TestCase):
             self.assertEqual(len(list(output.glob("*.svg"))), 2)
             preview = (output / "index.html").read_text(encoding="utf-8")
             self.assertIn("산책 &amp; 발견", preview)
+            self.assertIn('href="process.html"', preview)
+            report = json.loads((output / "process.json").read_text(encoding="utf-8"))
+            self.assertIsNone(report["model"])
+            self.assertEqual(report["calls"], 0)
+            self.assertEqual(len(report["steps"]), 15)
+            self.assertEqual(
+                report["steps"][0]["output"]["collection"]["format"], "txt"
+            )
+            self.assertIn(
+                "&lt;둘&gt;", (output / "process.html").read_text(encoding="utf-8")
+            )
             for clip in shorts.clips:
                 svg = output / f"{clip.image}.svg"
                 self.assertIn(svg.name, preview)

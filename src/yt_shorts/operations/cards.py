@@ -78,12 +78,12 @@ def preview(shorts: Shorts) -> str:
 <title>{title}</title>
 <style>
 body{{font:16px system-ui,sans-serif;color:#193438;background:#f8f7f1;margin:5vw auto;padding:0 5vw;max-width:1180px}}
-header{{display:flex;align-items:baseline;justify-content:space-between;gap:1em}}
+header{{display:flex;flex-wrap:wrap;align-items:baseline;margin-bottom:1em;justify-content:space-between;gap:1em}}
 h1{{font-size:clamp(24px,4vw,42px);letter-spacing:-.045em;overflow-wrap:anywhere}}
 a{{color:inherit;white-space:nowrap}}
 main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:24px}}
 img{{display:block;width:100%;max-width:460px;border-radius:12px}}
-</style><header><h1>{title}</h1><a href="shorts.json">JSON 보기</a></header>
+</style><header><h1>{title}</h1><nav><a href="process.html">제작 과정</a>　<a href="shorts.json">JSON 보기</a></nav></header>
 <main>{images}</main></html>"""
 
 

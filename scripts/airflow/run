@@ -5,6 +5,7 @@ import argparse
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -22,7 +23,18 @@ def main():
         default=None,
         help="UTF-8 텍스트(첫 줄은 제목) 또는 게시물 한 개가 담긴 HTML",
     )
+    parser.add_argument(
+        "--llm",
+        choices=("off", "openai"),
+        default="off",
+        help="openai 사용 시 제목·본문과 중간 결과가 전송되고 API 비용이 발생합니다.",
+    )
+    parser.add_argument(
+        "--min-chars", type=int, default=1, help="공백을 제외한 최소 본문 길이"
+    )
     args = parser.parse_args()
+    if args.min_chars < 1:
+        parser.error("--min-chars 값은 1 이상이어야 합니다.")
     local = ROOT / ".runtime/story.txt"
     if args.source is not None:
         source = args.source.resolve()
@@ -39,7 +51,7 @@ def main():
             python,
             "-I",
             "-c",
-            "from importlib.util import find_spec; assert find_spec('airflow') and find_spec('bs4')",
+            "from importlib.util import find_spec; assert all(find_spec(p) for p in ('airflow','bs4','dotenv','httpx','pydantic'))",
         ],
         stderr=subprocess.DEVNULL,
     ):
@@ -61,32 +73,66 @@ def main():
             "SHORTS_STATE_DIR": str(home / "state"),
             "SHORTS_INPUT": str(source),
         }
-        print("Airflow 실행 중 · 수집 → 전처리 → 카드 제작 → 결과 검사", flush=True)
-        for command in (
-            ["airflow", "db", "migrate"],
-            ["yt_shorts.operations.run_simple", str(outputs)],
-        ):
-            result = subprocess.run(
-                [python, "-m", *command],
+        print("Airflow 준비 · 격리된 로컬 DB 초기화", flush=True)
+        result = subprocess.run(
+            [python, "-m", "airflow", "db", "migrate"],
+            cwd=ROOT,
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if result.returncode:
+            print("Airflow DB 초기화 실패", file=sys.stderr)
+            return 1
+        progress = home / "progress.log"
+        progress.touch(mode=0o600)
+        env.update(
+            SHORTS_PROGRESS=str(progress),
+            SHORTS_LLM=args.llm,
+            SHORTS_MIN_CHARS=str(args.min_chars),
+        )
+        if args.llm == "openai":
+            if (ROOT / ".env").is_file():
+                env["SHORTS_ENV_FILE"] = str(ROOT / ".env")
+            elif os.environ.get("OPENAI_API_KEY"):
+                env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
+            else:
+                parser.error(
+                    "프로젝트 .env 또는 환경 변수에 OPENAI_API_KEY를 지정하세요."
+                )
+            print(
+                "OpenAI 사용 · 선택한 글 1건과 중간 결과 전송 · API 비용 발생 가능",
+                flush=True,
+            )
+        else:
+            print("오프라인 실행 · LLM 호출 없음", flush=True)
+        # Only display our dedicated progress channel, never arbitrary Airflow logs.
+        with (
+            progress.open(encoding="utf-8") as stream,
+            subprocess.Popen(
+                [python, "-m", "yt_shorts.operations.run_simple", str(outputs)],
                 cwd=ROOT,
                 env=env,
-                capture_output=True,
-                text=True,
-            )
-            if result.returncode:
-                # Only pass through a known stage name, never the input or a stack trace.
-                failed = [
-                    line
-                    for line in result.stdout.splitlines()
-                    if line.startswith("FAILED_STAGE=")
-                ]
-                stage = failed[-1].split("=", 1)[1] if failed else command[0]
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            ) as process,
+        ):
+            try:
+                while process.poll() is None:
+                    for line in stream:
+                        print(line, end="", flush=True)
+                    time.sleep(0.1)
+                for line in stream:
+                    print(line, end="", flush=True)
+            except BaseException:
+                process.terminate()
+                raise
+            if process.returncode:
                 print(
-                    f"실행 실패 ({stage}). 입력 형식과 Airflow 설치 상태를 확인하세요.",
+                    "Airflow 실행 중단 · 마지막 단계와 설정을 확인하세요.",
                     file=sys.stderr,
                 )
                 return 1
-        print(result.stdout.strip())
     return 0
 
 

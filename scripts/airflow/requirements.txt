@@ -2,3 +2,6 @@ apache-airflow==3.4.1
 apache-airflow-providers-standard==1.22.1
 beautifulsoup4==4.15.0
 selenium==4.55.0
+httpx==0.28.1
+pydantic==2.14.4
+python-dotenv==1.2.4

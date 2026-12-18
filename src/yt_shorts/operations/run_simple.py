@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from .airflow import simple_dag
 from .cards import verify_output
+from .progress import emit
 from .simple import STAGES, simple_paths
 
 
@@ -16,17 +17,20 @@ def run(outputs: Path) -> Path:
     states = {task.task_id: task.state for task in result.get_task_instances()}
     for stage in STAGES:
         if states.get(stage) != "success":
-            print(f"FAILED_STAGE={stage}")
+            emit(f"Airflow 태스크 미완료 · {stage}")
             raise RuntimeError("Incomplete execution")
     if result.state != "success":
         raise RuntimeError("Airflow run failed")
     _, folder = simple_paths(result.run_id)
     shorts = verify_output(folder)
+    for name in ("process.json", "process.html"):
+        if not (folder / name).stat().st_size:
+            raise RuntimeError("Empty report")
     target = outputs / (datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid4().hex[:8])
     folder.rename(target)
-    print(f"완료 · 태스크 {len(states)}개 · 카드 {len(shorts.clips)}장")
-    print(target / "index.html")
-    print(target / "shorts.json")
+    emit(f"완료 · 태스크 {len(states)}개 · 카드 {len(shorts.clips)}장")
+    for name in ("index.html", "process.html", "shorts.json", "process.json"):
+        emit(str(target / name))
     return target
 
 
