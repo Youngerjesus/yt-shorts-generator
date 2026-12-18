@@ -15,13 +15,13 @@
 
 [운영 모듈](../src/yt_shorts/operations/)은 DAG 구성, 수집기, 작업 함수와 저장소로 나뉜다. 수집과 전처리는 DAG 트리거와 정기 스케줄로 연결된다. 제작은 수동 실행한다. [운영 안내](airflow.md)에 분기, 재시도와 복구 절차가 있다.
 
-기본 실행에서 `assets`에는 모의 실행 기록만 들어간다. 실제 제작과 기존 출력 변환은 별도 구현 영역이다.
+Compose의 `local`은 [텍스트 제작 코드](../src/yt_shorts/pipeline.py)와 [한국어 자막 분할](../src/yt_shorts/subtitles.py)을 사용해 MongoDB에 실제 자막 결과를 저장한다. `simulation`은 분기와 복구 검사용이다. 간편 실행은 선택에 따라 GridFS에 보고서를 보관한다.
 
 ## Figma로 넘기기
 
-간편 실행의 `shorts.json`과 [가상 예제](../examples/shorts.json)는 같은 형식을 쓴다. Python `check`와 Figma 검사 화면은 이 형식을 각각 검증한다. `Generator.generate`, `import_assets`와 `FigmaBridge`에는 원본 제작·변환·연동 구현이 비어 있다.
+간편 실행의 `shorts.json`과 [가상 예제](../examples/shorts.json)는 같은 형식을 쓴다. Python `check`와 Figma 검사 화면은 이 형식을 각각 검증한다. `Generator.generate`는 파일 한 편을 자막으로 만들고 `import_assets`는 기존 클립을 공개 형식으로 변환한다. `FigmaBridge`는 MCP 요청을 개발 플러그인으로 전달한다.
 
-별도 [Figma MCP 확장](figma-mcp.md)을 이용한 반자동 제작은 다음 순서로 진행한다.
+이 저장소의 [Figma MCP 확장](figma-mcp.md)을 이용한 반자동 제작은 다음 순서로 진행한다.
 
 ```text
 대본 → 장면 → 클립별 자막 ─┐

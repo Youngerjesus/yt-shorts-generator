@@ -1,78 +1,75 @@
 # Figma MCP로 쇼츠 화면 만들기
 
-반자동 제작에서는 대본을 짧은 자막으로 나누고, 사람이 각 장면에 사용할 그림을 고른다. Figma MCP 확장은 자막과 준비한 그림을 세로형 템플릿에 배치한다. 마지막으로 사람이 화면을 확인하고 PNG로 내보낸다.
+이 저장소의 [Python MCP 서버](../src/yt_shorts/figma.py)와 [Figma 개발 플러그인](../src/figma/)을 함께 사용한다. Airflow는 Figma 없이 끝난다. 대본과 삽화를 검수한 뒤 별도로 연결해 템플릿에 배치하고 PNG를 내보낸다. 이전 확장의 Bun 서버나 중계기를 동시에 실행하지 않는다.
 
-**이 저장소에서 실행되는 범위는 자막 미리보기와 JSON 검사까지다.** 간편 실행의 이미지 생성은 항상 SKIP이다. 아래 2~4단계에는 별도 `cursor-talk-to-figma-mcp` 확장과 사용 권한이 있는 Figma 템플릿이 필요하다. 이 저장소의 [검사 플러그인](../src/figma/README.md)은 캔버스를 변경하지 않는다.
+## 1. 자막과 작업 폴더 준비
 
-## 1. 대본을 화면 단위로 확인하기
+저장소 루트에서 실행한다. 예제만 사용하면 이미지와 API 키가 필요 없다.
 
 ```sh
 scripts/airflow/run examples/story.html
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[figma]'
+command -v yt-shorts-figma
 ```
 
-출력된 `process.html`에서 10단계 대본, 11단계 수정본, 12단계 자막을 순서대로 펼친다. [간편 실행](airflow.md)의 두 모드는 대본을 나누는 방법이 다르다.
+터미널에 표시된 `process.html`에서 10단계 대본, 11단계 수정본, 12단계 장면과 클립을 확인한다. OpenAI 모드는 장면별 내레이션을 작성하고 장면마다 클립을 나눈다. 각 장면에서 클립을 이어 붙였을 때 공백을 제외한 내용이 달라지면 중단한다. 오프라인 모드는 문장 단위로 장면을 만든다.
 
-| 모드 | 대본에서 클립까지 |
-| --- | --- |
-| 오프라인 | 원문을 줄바꿈과 문장 부호 뒤의 공백에서 나눈다. |
-| OpenAI | [Language.clips](../src/yt_shorts/operations/language.py)가 다듬은 대본을 장면별 내레이션으로 나눈 뒤 각 장면을 짧은 자막 단위로 다시 나눈다. 이 두 요청은 전체 10회에 포함된다. |
+[한국어 자막 분할](../src/yt_shorts/subtitles.py)은 문장 경계, 쉼표, 어절, 인용구와 조사 위치를 고려해 줄바꿈을 고른다. 한 줄 최대 10자, 화면당 최대 세 줄이다. 하나의 내레이션이 여러 화면이 될 수 있다. `index.html`에서 줄바꿈을 확인한다. 실제 폰트 너비와 재생 시간은 별도로 확인한다.
 
-두 모드 모두 [split_cards](../src/yt_shorts/operations/cards.py)가 한 줄에 최대 10자, 한 클립에 최대 세 줄씩 배치한다. 네 번째 줄은 다음 클립으로 넘어간다. 글자 수와 실제 폰트 너비는 다르므로 `index.html`에서 읽는 흐름을 확인하고 Figma에서도 잘림을 확인한다. 이 단계에서 재생 시간이나 음성 타이밍은 정하지 않는다.
+## 2. 기존 그림 연결하기
 
-## 2. 자막과 그림 연결하기
+**그림 생성은 항상 SKIP이다.** Kling AI나 Gemini 등에서 이미 준비한 그림이 있으면 아래 두 방법 중 하나를 사용한다. 자막만 배치할 때는 Airflow 결과의 `shorts.json` 그대로 진행한다.
 
-장면 삽화는 Kling AI 또는 Gemini 등으로 미리 준비한다. Figma에서는 그림을 자막과 합성한다. 이때 두 파일의 역할을 구분한다.
+- **Airflow 결과** — 같은 폴더에 로컬 전용 `images.json`을 만든다. `image`가 `null`이면 `clip-001`부터 클립 순서대로 연결한다. 연결하지 않은 클립은 그림 레이어가 숨겨진다. `image`가 이름인 경우에는 해당 이름의 매핑이 필수다.
+- **기존 제작 결과** — `asset_output.json`을 직접 지정한다. 각 클립의 `images_urls`에서 첫 주소를 읽고 빈 배열이면 그림을 생략한다. `yt-shorts import`는 주소를 제외한 공개 JSON만 출력한다. 기존 그림을 함께 사용하려면 원래 작업 파일을 서버에 지정한다.
 
-| 입력 | 자막 | 이미지 |
-| --- | --- | --- |
-| 공개 `shorts.json` | `clips[].subtitles`에 표시 순서대로 저장 | `clips[].image`는 이름 또는 `null`. 간편 실행은 모두 `null` |
-| 별도 확장의 `asset_output.json` | `clips[].subtitles`에 표시 순서대로 저장 | `clips[].images_urls`에 주소 목록을 저장. 기존 배치 스크립트는 첫 주소만 사용 |
-
-공개 JSON에 URL을 직접 넣으면 형식 검사에서 거부된다. [가상 예제](../examples/shorts.json)의 `sample-01` 같은 이름과 실제 URL의 대응표는 작업자 로컬에 둔다. 간편 실행 결과처럼 이름이 없으면 클립 순서와 자막을 보며 그림을 직접 선택한다. 한 장면이 여러 클립으로 나뉘면 같은 그림을 다시 사용할 수 있다.
-
-기존 배치 스크립트를 쓸 때는 별도 변환 단계에서 아래처럼 클립마다 선택한 주소를 넣는다. 다음은 구조를 보여 주는 가상 예시다. `.invalid` 주소는 실제 그림으로 교체해야 한다.
+다음은 `images.json`의 가상 예시다. 실제 사용 시 직접 관리하는 주소나 GridFS 참조로 교체한다.
 
 ```json
 {
+  "clip-001": "https://example.invalid/rain.png",
+  "clip-002": "gridfs://000000000000000000000001"
+}
+```
+
+같은 장면에 사용할 그림을 반복 지정할 수도 있다. 기존 `asset_output.json`의 최소 예시는 다음과 같다.
+
+```json
+{
+  "title": "산책",
   "clips": [
-    {
-      "subtitles": ["비가 그쳤다", "산책을 나갔다"],
-      "images_urls": ["https://example.invalid/walk.png"]
-    }
+    {"subtitles": ["비가 그쳤다", "산책을 나갔다"], "images_urls": ["https://example.invalid/rain.png"]},
+    {"subtitles": ["골목이 반짝였다"], "images_urls": []}
   ]
 }
 ```
 
-그림이 없는 클립은 배치 전에 따로 확인한다. 기존 스크립트는 빈 배열의 첫 항목을 읽을 때 오류가 날 수 있다. 직접 MCP 도구를 호출할 때는 그림이 없으면 이미지 채우기를 생략하고 텍스트 전용 템플릿을 선택한다. [import_assets](../src/yt_shorts/pipeline.py)와 [FigmaBridge](../src/yt_shorts/figma.py)는 빈 인터페이스다. 공개 CLI가 변환이나 전송을 대신하지 않는다.
+서버는 PNG와 JPEG를 그림당 8 MiB까지 읽는다. HTTPS는 `SHORTS_IMAGE_HOSTS`에 쉼표로 구분한 호스트만 허용한다. 리디렉션, 쿼리 문자열과 인증 정보가 든 URL은 허용하지 않는다. GridFS는 서버 환경의 `SHORTS_MONGO_URI`가 가리키는 DB의 `artifacts` 버킷을 쓴다. 임시 MongoDB는 명령 종료 시 사라지므로 재사용할 그림은 영속 저장소에 둔다.
 
-## 3. 별도 MCP 확장 연결하기
+## 3. 한 번 연결하고 배치하기
 
-1. 작업용 Figma 파일의 복사본에 자막 텍스트 레이어와 그림을 채울 사각형이 있는 컴포넌트를 준비한다. 자막 줄 수에 맞는 템플릿을 선택할 수 있게 한다.
-2. 별도 확장 저장소에서 Bun으로 의존성을 설치하고 서버를 빌드한다. 아래 명령은 **확장 저장소 루트**에서 실행한다. 마지막 명령으로 시작한 WebSocket 중계기는 실행 상태로 둔다.
+1. MCP 클라이언트에서 stdio 서버 명령을 앞에서 확인한 `yt-shorts-figma` 절대 경로로 설정한다. 인자는 없다. 서버 환경의 `SHORTS_WORK_DIR`은 **검수한 실행 폴더의 절대 경로**로 지정한다. 기본값은 서버 작업 디렉터리의 `.runtime`이다. 서버는 표준 입출력과 로컬 WebSocket 포트 `3055`를 사용한다.
+2. [플러그인 설치 안내](../src/figma/README.md)에 따라 Figma 작업 복사본에 개발 플러그인을 준비한다. 세로형 메인 컴포넌트에 `subtitle_1`, `subtitle_2`, `subtitle_3` 텍스트 레이어를 만든다. 제목용 `title` 텍스트와 삽화용 `image_content` 사각형을 필요에 따라 추가한다. 같은 역할의 레이어 이름은 중복하지 않는다.
+3. 메인 컴포넌트를 선택한다. MCP의 `join_channel`이 반환한 일회용 코드를 플러그인에 붙여 넣고 **연결 허용**을 누른다. `get_local_components`에서 선택한 템플릿의 `componentKey`를 확인한다. 이 값은 현재 파일의 컴포넌트 ID다.
+4. MCP에서 `render_shorts`를 호출한다. 아래 예시에서 키와 시작 좌표를 작업 파일에 맞게 바꾼다. 기존 파일은 `filename`에 `asset_output.json`을 지정한다.
 
-   ```sh
-   bun install
-   bun run build
-   bun run socket
+   ```json
+   {"filename":"shorts.json","componentKey":"선택한 컴포넌트 ID","progressive":true,"x":0,"y":0}
    ```
 
-3. Figma에서 확장 저장소의 `src/cursor_mcp_plugin/manifest.json`을 개발 플러그인으로 불러온다. 플러그인의 **Connect**로 중계기(기본 포트 `3055`)에 연결하고 표시된 채널을 확인한다.
-4. MCP 클라이언트에 확장 저장소의 `dist/server.js`를 실행하는 stdio 서버를 등록한다. 실행 명령은 `bun`, 인자는 해당 파일의 절대 경로다. 클라이언트에서 `join_channel`에 방금 확인한 채널을 전달한다. `get_local_components`로 작업 파일의 템플릿을 확인한다.
+   클립은 오른쪽으로, 자막이 누적되는 화면은 아래로 배치한다. 두 줄짜리 클립이면 첫 화면에 한 줄, 둘째 화면에 두 줄이 보인다. `progressive=false`면 클립당 한 화면을 만든다. 배치 도중 레이어가 없거나 폰트를 불러오지 못하면 이번 배치의 인스턴스를 제거한다. 연결이 끊어졌을 때는 재시도 전에 캔버스를 확인한다.
+5. 반환된 순서대로 화면을 검수한다. `export_shorts`의 `node_ids`에 검수한 인스턴스 ID 배열을 전달한다. 작업 폴더의 `figma/<실행 ID>/0001.png`부터 차례로 저장한다. `archive=true`를 지정하면 같은 ID로 GridFS에도 보관한다. 내보내기까지 연결을 유지한다. 연결 종료 시 기존 인스턴스에 대한 편집 권한이 해제된다.
 
-연결 전에 원고와 그림을 외부 서비스에 전달해도 되는지 확인한다. 확장의 URL 가져오기 도구는 주소를 로그에 남길 수 있다. 인증 정보가 포함된 URL을 전달하지 않는다. 실제 작업 파일, 주소 매핑, 채널과 컴포넌트 키는 Git에 추가하지 않는다.
+## 개별 도구
 
-## 4. 한 클립을 먼저 배치하고 검수하기
+| 도구 | 인자와 역할 |
+| --- | --- |
+| `create_component_instance` | 선택한 `componentKey`, `x`, `y`, `name`으로 인스턴스 한 개 생성 |
+| `scan_nodes_by_types` | 생성한 인스턴스의 `nodeId`와 `types` 배열로 하위 레이어 조회 |
+| `set_text_content` | 자막 레이어 `nodeId`와 `text`로 글자 변경 |
+| `set_image_from_url` | 그림 레이어 `nodeId`와 `imageUrl`로 준비된 삽화 적용 |
+| `export_node_as_image` | 인스턴스 `nodeId`로 PNG 한 장을 MCP 클라이언트에 반환 |
 
-아래는 확장 MCP 서버가 제공하는 도구의 호출 순서다. 클라이언트에서 한 클립으로 확인한 뒤 나머지 클립에 반복한다.
-
-| 순서 | 도구 | 작업 및 확인할 값 |
-| --- | --- | --- |
-| 1 | `create_component_instance` | 사용 가능한 `componentKey`, 위치 `x`·`y`, 이름 `name`을 전달한다. 반환된 인스턴스의 `id`를 보관한다. |
-| 2 | `scan_nodes_by_types` | 그 인스턴스 아래의 `TEXT`와 `RECTANGLE`을 찾는다. 템플릿 원본과 배경을 제외하고 자막과 그림 레이어를 확인한다. |
-| 3 | `set_text_content` | 각 자막 노드의 `nodeId`와 해당 줄의 `text`를 전달한다. |
-| 4 | `set_image_from_url` | 그림 레이어의 `nodeId`와 선택한 `imageUrl`을 전달한다. 서버가 그림을 읽고 플러그인이 해당 레이어에 채운다. |
-| 5 | `export_node_as_image` | 검수한 인스턴스의 `nodeId`와 `format` 값 `PNG`를 전달한다. 클라이언트에서 반환된 이미지를 순서대로 저장한다. |
-
-자막을 한 줄씩 보여 주려면 첫 화면에는 “비가 그쳤다”를 넣고, 다음 화면에는 같은 그림에 “비가 그쳤다”와 “산책을 나갔다”를 함께 넣는다. 이 경우 클립 한 개에서 화면 두 개가 나온다. 자막 순서와 누락, 그림 위치, 글자 잘림을 확인한 뒤 내보낸다.
-
-확장 저장소의 `create_figma_shorts_parallel.py`는 `asset_output.json`을 읽어 인스턴스를 배치한다. 이 스크립트에는 에이전트 호출과 작업 환경별 설정이 있으므로 실행 전에 전송 대상과 비용을 확인한다. **배치가 끝나도 PNG가 자동으로 저장되지는 않는다.** Figma에서 직접 내보내거나 위의 내보내기 도구를 별도로 호출한다. 영상 편집과 업로드는 이후 작업이다.
+연결과 편집은 작업자가 직접 선택한다. 민감한 원고, 주소, 채널 코드, 작업 파일이나 내보낸 PNG는 공개 저장소에 넣지 않는다. 자동 검사는 실제 Figma 문서에 접속하지 않고 모의 캔버스와 통신 상대를 사용한다.

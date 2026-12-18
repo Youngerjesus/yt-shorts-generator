@@ -1,6 +1,6 @@
 # yt-shorts-generator
 
-Airflow가 저장된 게시물 한 편을 읽어 자막과 클립 목록을 만듭니다. 터미널에서 15단계의 진행 상황을 보고, 브라우저에서 수집과 전처리부터 최종 결과까지 확인할 수 있습니다. 기본 실행은 오프라인입니다. OpenAI로 제목 선별부터 대본과 장면 구성까지 실행할 수도 있습니다. 두 모드 모두 Figma MCP와 Docker 없이 동작합니다.
+Airflow가 저장된 게시물 한 편을 읽어 자막과 클립 목록을 만듭니다. 터미널에서 15단계의 진행 상황을 보고, 브라우저에서 수집과 전처리부터 최종 결과까지 확인할 수 있습니다. 기본 실행은 오프라인입니다. OpenAI로 제목 선별부터 대본과 장면 구성까지 실행할 수도 있습니다. 두 모드 모두 Figma MCP와 Docker 없이 동작합니다. 별도로 제공하는 Figma MCP 서버와 플러그인으로 준비된 그림과 자막을 배치하고 검수한 화면을 PNG로 내보낼 수 있습니다.
 
 ## 예제로 실행하기
 
@@ -57,9 +57,21 @@ scripts/airflow/run examples/story.html --llm openai
 
 간편 실행은 12단계에서 대본을 클립별 자막으로 나눕니다. 오프라인에서는 원문의 문장을 사용하고, OpenAI 모드에서는 다듬은 대본을 장면과 클립으로 나눕니다. 두 모드 모두 한 화면에 최대 세 줄을 배치합니다. `process.html`에서 대본과 자막을 비교하고 `index.html`에서 클립별 줄바꿈을 확인하세요.
 
-반자동 제작에서는 사람이 자막과 그림을 검토한 뒤 별도의 Figma MCP 확장으로 둘을 템플릿에 배치합니다. Kling AI나 Gemini로 준비한 그림을 사용할 수 있습니다. 이 저장소의 Figma 플러그인은 JSON 형식만 검사합니다. [Figma MCP로 쇼츠 화면 만들기](docs/figma-mcp.md)에 이미지 연결 방법과 인스턴스 생성부터 PNG 내보내기까지의 절차를 정리했습니다.
+반자동 제작에서는 사람이 자막과 그림을 검토한 뒤 이 저장소의 MCP 서버와 Figma 플러그인으로 템플릿에 배치합니다. Kling AI나 Gemini 등으로 준비한 그림을 URL이나 GridFS로 연결할 수 있습니다. [Figma MCP로 쇼츠 화면 만들기](docs/figma-mcp.md)에 이미지 연결 방법과 인스턴스 생성부터 PNG 내보내기까지의 절차를 정리했습니다.
 
-## JSON 형식만 확인하기
+## Docker 없이 MongoDB와 GridFS로 실행하기
+
+Python 3.12와 로컬 `mongod`가 필요합니다. `mongod`가 PATH에 없으면 `MONGOD` 환경 변수에 실행 파일의 절대 경로를 지정하세요.
+
+```sh
+scripts/airflow/setup
+scripts/airflow/with-mongo scripts/airflow/run examples/story.html --mongo
+scripts/airflow/verify --mongo
+```
+
+검증용 DB는 명령이 끝나면 자동 삭제됩니다. HTML과 JSON은 실행 폴더에 남습니다. 저장 자료를 유지하려면 [Compose와 MongoDB 운영 안내](docs/airflow.md)를 참고하세요.
+
+## Python CLI 사용하기
 
 Python 3.11 이상에서 실행합니다. 형식 검사에는 외부 서비스나 API 키가 필요 없습니다.
 
@@ -72,14 +84,15 @@ yt-shorts check examples/shorts.json
 
 `형식 확인 완료 · 클립 2개`가 출력됩니다. [예제](examples/shorts.json)는 직접 만든 가상 데이터입니다.
 
-| 영역 | 공개 버전에서 확인할 수 있는 것 | 비워 둔 부분 |
-| --- | --- | --- |
-| [Airflow](dags/) | 간편 제작 DAG, 자동 선별·수동 입력 DAG와 처리 지점 관리 | 비공개 평가·제작 규칙 |
-| [공통 수집기](src/yt_shorts/operations/crawlers.py) | 출처 등록, 페이지 탐색, 중복 방지, 세션 복구 | 특정 사이트와 수집 기준 |
-| [Python](src/yt_shorts/README.md) | 단계별 입출력, OpenAI 간편 실행, JSON 검사 | 원본 제작 엔진과 기존 데이터 변환 |
-| [Figma](src/figma/README.md) | 동일한 JSON을 검사하는 플러그인 화면 | MCP 연결, 프레임 기획과 배치, 이미지 출력 |
+설치한 CLI로 다음 작업도 할 수 있습니다.
 
-간편 제작은 `scripts/airflow/run`에서 실행합니다. `yt-shorts generate`와 `yt-shorts import`는 별도 제작 엔진을 연결하는 자리입니다. 둘 다 종료 코드 1로 중단합니다. `check`는 형식이 맞지 않으면 2로 끝납니다.
+```sh
+mkdir -p .runtime/cli
+yt-shorts generate examples/story.html > .runtime/cli/shorts.json
+yt-shorts check .runtime/cli/shorts.json
+```
+
+`generate`는 로컬 텍스트 제작 단계를 실행하고 이미지 생략 안내를 표준 오류에 표시합니다. 단계별 보고서와 모델 호출은 Airflow 명령에서 지원합니다. `yt-shorts import 경로/asset_output.json`은 기존 자막과 이미지 참조를 공개 형식으로 변환합니다. 실제 이미지 주소는 출력하지 않습니다.
 
 ## 작업 파일
 
@@ -94,6 +107,6 @@ yt-shorts check examples/shorts.json
 
 ## 개발
 
-`scripts/verify`로 Python과 Node.js 20 이상의 기본 검사를 실행합니다. `scripts/airflow/setup` 또는 첫 간편 실행으로 Airflow 환경을 설치한 다음 `scripts/verify --regression`으로 통합 검사를 포함한 전체 테스트를 실행합니다. 테스트는 Figma와 OpenAI 응답을 모의로 대체합니다. 개발용 스킬은 [agentic-starter 설치와 검사](docs/agentic.md)를 참고하세요. 플러그인을 직접 확인하는 방법은 [Figma 안내](src/figma/README.md)에 있습니다.
+`scripts/verify`로 Python과 Node.js 20 이상의 기본 검사를 실행합니다. `scripts/airflow/setup` 또는 첫 간편 실행으로 Airflow 환경을 설치한 다음 `scripts/verify --regression`으로 통합 검사를 포함한 전체 테스트를 실행합니다. 검사에는 기본 Python 환경에도 위 CLI 의존성이 필요합니다. 자동 검사는 Figma와 OpenAI 응답을 모의로 대체합니다. 실제 MongoDB 검사는 별도 명령입니다. 개발용 스킬은 [agentic-starter 설치와 검사](docs/agentic.md)를 참고하세요. 플러그인을 직접 확인하는 방법은 [Figma 안내](src/figma/README.md)에 있습니다.
 
 [목표](VISION.md) · [시스템 지도](docs/system-map.md) · [문서 목록](docs/document-map.md)

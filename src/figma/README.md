@@ -1,29 +1,27 @@
 # Figma 플러그인
 
 ## 목적
-Python 모듈과 같은 작업 파일을 Figma 안에서 확인한다.
+쇼츠 자막과 준비된 그림을 작업자가 선택한 컴포넌트에 배치한다.
 
 ## 책임
-JSON을 검사하고 클립 개수를 표시한다. 프레임 구성, 생성과 내보내기 함수는 비어 있다.
+JSON 형식 검사, 컴포넌트 복제, 자막과 그림 적용, PNG 내보내기를 담당한다.
 
 ## 위치
-`src/figma/manifest.json`은 개발용 설정 예시다. `src/figma/ui.html`은 파일 선택 화면, `src/figma/code.js`는 검사와 출력 인터페이스를 담는다.
+`manifest.json`은 개발용 설정, `ui.html`은 파일 검사와 연결 허용 화면, `code.js`는 캔버스 작업을 담는다.
 
 ## 인터페이스
-화면이 `check` 메시지를 보내면 플러그인은 `checked`와 클립 수 또는 `invalid`를 반환한다. `render`는 현재 `unavailable`로 응답한다.
+`check`는 클립 수만 확인한다. MCP 연결 후에는 서버가 작업을 요청하고 플러그인이 같은 요청 ID로 결과를 반환한다.
 
 ## 관계
-`examples/shorts.json`을 Python 모듈과 공유한다. 이 검사 화면은 MCP 서버나 외부 도메인을 사용하지 않는다. 자막과 이미지를 실제 화면에 배치하려면 [별도 Figma MCP 확장 안내](../../docs/figma-mcp.md)를 참고한다.
+[Python MCP 서버](../yt_shorts/figma.py)와 로컬 포트 3055로 통신한다. 서버 설치, 템플릿 레이어, 그림 매핑과 도구 호출은 [실행 가이드](../../docs/figma-mcp.md)를 따른다.
 
 ## 제약·불변조건
-실제 플러그인 ID는 저장소에 두지 않는다. 형식 검사는 캔버스에 노드를 생성하지 않는다.
+현재 연결에서 만든 인스턴스만 편집하고 내보낸다. 그림은 서버에서 읽어 전달한다. 이미지 생성 API를 호출하지 않는다.
 
 ## 쓰는 때와 쓰면 안 되는 때
-1. Figma 데스크톱의 개발 플러그인 메뉴에서 UI가 있는 새 플러그인을 저장소 밖에 만든다.
-2. 새 플러그인의 ID를 유지하고 [매니페스트](https://developers.figma.com/docs/plugins/manifest/)의 나머지 설정을 `src/figma/manifest.json`과 맞춘다. 같은 폴더에 이 모듈의 `code.js`와 `ui.html`을 둔다.
-3. 플러그인을 실행해 `examples/shorts.json`을 선택하고 **형식 확인**을 누른다. 클립 두 개가 표시되는지 확인한다.
-
-실제 원고와 이미지가 담긴 파일은 사용하지 않는다.
+1. Figma 데스크톱에서 UI가 있는 개발 플러그인을 저장소 밖에 만든다. 새로 발급된 ID를 유지하고 나머지 설정을 이 폴더의 `manifest.json`과 맞춘다. `code.js`와 `ui.html`을 같은 폴더에 복사한다.
+2. 연결 없이 [예제 JSON](../../examples/shorts.json)을 선택하고 **형식 확인**을 누르면 클립 두 개가 표시된다.
+3. 배치 및 내보내기는 수정 권한이 있는 작업 복사본에서만 실행한다. 실제 문서 ID와 인증값을 소스에 넣지 않는다.
 
 ## 기준(Source of Truth)
-`src/yt_shorts/contract.py`에 맞춰 검사한다. 두 구현 사이의 호환성은 `tests/figma/contract.test.js`에서 확인한다.
+데이터 형식은 `src/yt_shorts/contract.py`, 연동 검사는 `tests/figma/`를 따른다.
