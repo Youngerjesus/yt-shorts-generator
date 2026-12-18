@@ -56,6 +56,28 @@ class MongoIntegration(unittest.TestCase):
         self.assertEqual(store.archive.read("test"), files)
         self.assertGreater(store.db.artifacts.chunks.count_documents({}), 1)
 
+    def test_illustration_read_and_export(self):
+        import asyncio
+        import base64
+        from unittest.mock import AsyncMock, patch
+        from yt_shorts import figma
+
+        data = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        archive = self.store.archive
+        ref = archive.fs.put(data, filename="sample.png")
+        encoded = figma.artwork(f"gridfs://{ref}")
+        self.assertEqual(base64.b64decode(encoded), data)
+        with (
+            patch.dict(os.environ, SHORTS_WORK_DIR=self.temp.name),
+            patch.object(figma.bridge, "peer", object()),
+            patch.object(figma.bridge, "request", AsyncMock(return_value=encoded)),
+        ):
+            result = asyncio.run(figma.export_shorts(["one", "two"], archive=True))
+        out = Path(result["folder"])
+        self.assertEqual(archive.read(out.name), {"0001.png": data, "0002.png": data})
+
     def test_workflows(self):
         import asyncio
         from airflow.settings import dispose_async_engine
@@ -86,7 +108,9 @@ class MongoIntegration(unittest.TestCase):
         for doc in docs:
             self.assertEqual(len(parse(doc["payload"]).clips), 3)
         out = run(Path(self.temp.name))
-        scope = next(db.exports.find({"_id": {"$ne": "test"}}))["_id"]
+        scope = db.exports.find_one(
+            {"files": {"$exists": True}, "_id": {"$regex": "^[0-9a-f]{24}$"}}
+        )["_id"]
         self.assertEqual(
             self.store.archive.read(scope),
             {p.name: p.read_bytes() for p in out.iterdir()},

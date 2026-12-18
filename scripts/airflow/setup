@@ -8,7 +8,7 @@ if [ ! -x "$envdir/bin/python" ]; then
 fi
 constraints=https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
 if command -v uv >/dev/null; then
-    uv pip install --python "$envdir/bin/python" -c "$constraints" -r scripts/airflow/requirements.txt
+    uv pip install --python "$envdir/bin/python" -c "$constraints" -r scripts/airflow/requirements.txt mcp==1.30.0 websockets==17.4
 else
-    "$envdir/bin/python" -m pip install -c "$constraints" -r scripts/airflow/requirements.txt
+    "$envdir/bin/python" -m pip install -c "$constraints" -r scripts/airflow/requirements.txt mcp==1.30.0 websockets==17.4
 fi

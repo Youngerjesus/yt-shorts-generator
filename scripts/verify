@@ -25,5 +25,6 @@ cmp CLAUDE.md AGENTS.md
 "$PYTHON" -m unittest discover -s tests/yt_shorts -p 'test_*.py'
 node --test tests/figma/*.test.js
 if [ "${1:-}" = "--regression" ]; then
+    "${AIRFLOW_PYTHON:-.runtime/airflow-env/bin/python}" tests/figma/server.py
     scripts/airflow/verify
 fi

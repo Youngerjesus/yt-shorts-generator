@@ -3,6 +3,7 @@
 import json
 from functools import lru_cache
 from hashlib import sha256
+from pathlib import Path
 
 from gridfs import GridFS
 from gridfs.errors import NoFile
@@ -32,6 +33,8 @@ class Archive:
         uploaded = []
         try:
             for filename, content in files.items():
+                if isinstance(content, Path):
+                    content = content.read_bytes()
                 digest = sha256(content).hexdigest()
                 file_id = self.fs.put(
                     content, filename=filename, metadata={"sha256": digest}
@@ -43,7 +46,10 @@ class Archive:
             try:
                 self.db.exports.insert_one({"_id": name, "files": manifest})
             except DuplicateKeyError:
-                if self.read(name) != files:
+                previous = self.db.exports.find_one({"_id": name})["files"]
+                if {k: v["sha256"] for k, v in previous.items()} != {
+                    k: v["sha256"] for k, v in manifest.items()
+                }:
                     raise ValueError("Export name is already in use") from None
             else:
                 uploaded.clear()

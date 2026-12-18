@@ -13,13 +13,19 @@
   output { display: block; margin-top: 12px; font-weight: 500 }
 </style>
 <h1>쇼츠 작업 파일 검사</h1>
-<p>예제 JSON을 선택하세요. 공개 버전에서는 형식만 확인하며 캔버스를 수정하지 않습니다.</p>
+<p>예제 JSON을 선택하세요. 검사 중에는 캔버스가 변경되지 않습니다.</p>
 <input type="file" accept=".json" aria-label="작업 파일">
-<button disabled>형식 확인</button>
+<button id="check" disabled>형식 확인</button>
 <output aria-live="polite"></output>
+<hr>
+<h1>로컬 MCP 연결</h1>
+<p>템플릿 컴포넌트를 선택하세요. 연결 중에는 MCP에서 인스턴스를 만들고 수정·내보낼 수 있습니다.</p>
+<input id="code" type="password" autocomplete="off" placeholder="join_channel 일회용 코드" aria-label="연결 코드">
+<button id="connect">연결 허용</button>
+<p id="state" role="status">연결 안 됨</p>
 <script>
   const input = document.querySelector("input");
-  const button = document.querySelector("button");
+  const button = document.querySelector("#check");
   const statusLine = document.querySelector("output");
   input.onchange = () => {
     button.disabled = !input.files.length;
@@ -38,10 +44,55 @@
     input.disabled = button.disabled = false;
     statusLine.textContent = message;
   }
+  let socket;
+  const pending = new Map();
+  let sequence = 0;
+  const connect = document.querySelector("#connect");
+  const code = document.querySelector("#code");
+  const state = document.querySelector("#state");
+  connect.onclick = () => {
+    if (socket) return socket.close();
+    if (!code.value.trim()) {
+      state.textContent = "연결 코드를 입력하세요.";
+      return;
+    }
+    const current = new WebSocket("ws://127.0.0.1:3055");
+    socket = current;
+    state.textContent = "연결 중";
+    connect.textContent = "연결 종료";
+    current.onopen = () => { current.send(code.value.trim()); code.value = ""; };
+    current.onclose = () => {
+      pending.clear();
+      parent.postMessage({pluginMessage:{type:"disconnect"}}, "*");
+      socket = null;
+      state.textContent = "연결 종료 · 다시 연결하려면 새 코드를 받으세요.";
+      connect.textContent = "연결 허용";
+    };
+    let joined = false;
+    current.onmessage = event => {
+      if (current !== socket) return;
+      const data = JSON.parse(event.data);
+      if (data.type === "joined") {
+        joined = true;
+        state.textContent = "연결됨";
+      } else if (joined && data.id) {
+        const id = ++sequence;
+        pending.set(id, {socket:current, id:data.id});
+        parent.postMessage({pluginMessage: {type:"mcp",id,command:data.command,params:data.params}}, "*");
+      }
+    };
+  };
   window.onmessage = event => {
     if (event.source !== parent) return;
     const reply = event.data.pluginMessage;
     if (!reply) return;
+    if (reply.type === "reply") {
+      const request = pending.get(reply.id);
+      pending.delete(reply.id);
+      if (request && request.socket === socket && socket.readyState === 1) {
+        socket.send(JSON.stringify({...reply, id:request.id}));
+      }
+    }
     if (reply.type === "checked") finish("형식 확인 완료 · 클립 " + reply.clips + "개");
     if (reply.type === "invalid") finish("작업 파일의 형식을 확인하세요.");
   };

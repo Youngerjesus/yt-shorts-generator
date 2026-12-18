@@ -8,10 +8,14 @@ version = "0.1.0"
 description = "Airflow batch workflows and public shorts and Figma interfaces"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["beautifulsoup4>=4.12", "pydantic>=2.10,<3", "httpx>=0.28,<1", "python-dotenv>=1"]
+
+[project.optional-dependencies]
+figma = ["mcp==1.30.0", "websockets>=15,<18", "pymongo==4.20.2"]
 
 [project.scripts]
 yt-shorts = "yt_shorts.cli:main"
+yt-shorts-figma = "yt_shorts.figma:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

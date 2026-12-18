@@ -36,14 +36,9 @@ test("reject extra metadata, empty subtitles, paths and URLs", async () => {
   }
 });
 
-test("render steps are empty and network access is disabled", async () => {
-  const { send, messages, context } = plugin();
-  for (const name of ["planFrames", "createFrame", "exportImage"]) {
-    await assert.rejects(context[name](sample), /not implemented/);
-  }
-  await send({ type: "render", data: sample });
-  assert.equal(messages[0].type, "unavailable");
-  assert.deepEqual(JSON.parse(read("src/figma/manifest.json")).networkAccess, { allowedDomains: ["none"] });
+test("only the development loopback bridge is enabled", () => {
+  assert.deepEqual(JSON.parse(read("src/figma/manifest.json")).networkAccess,
+    { allowedDomains: ["none"], devAllowedDomains: ["ws://127.0.0.1:3055"] });
 });
 
 test("the file picker shows the count and resets after a malformed file", async () => {
@@ -51,7 +46,7 @@ test("the file picker shows the count and resets after a malformed file", async 
   const input = { files: [{ text: async () => JSON.stringify(sample) }] };
   const button = { disabled: true };
   const output = {};
-  const elements = { input, button, output };
+  const elements = { input, "#check": button, output, "#connect": {}, "#code": {}, "#state": {} };
   const parent = { postMessage: ({ pluginMessage }) => send(pluginMessage) };
   const window = {};
   const ui = read("src/figma/ui.html").split("<script>")[1].split("</script>")[0];
@@ -69,4 +64,37 @@ test("the file picker shows the count and resets after a malformed file", async 
   assert.match(output.textContent, /JSON/);
   assert.equal(input.disabled, false);
   assert.equal(messages.length, 0);
+});
+
+test("late replies cannot cross reconnections", () => {
+  const sockets = [], posts = [];
+  class WebSocket {
+    constructor() { sockets.push(this); this.readyState = 1; this.sent = []; }
+    send(data) { this.sent.push(data); }
+    close() { this.onclose(); }
+    receive(data) { this.onmessage({data:JSON.stringify(data)}); }
+  }
+  const parent = { postMessage: msg => posts.push(msg.pluginMessage) };
+  const window = {};
+  const elements = {};
+  const document = { querySelector: k => elements[k] = {} };
+  vm.runInNewContext(read("src/figma/ui.html").split("<script>")[1].split("</script>")[0],
+    {parent,window,document,WebSocket});
+  function pair(index) {
+    elements["#code"].value = "test";
+    elements["#connect"].onclick();
+    const s = sockets[index];
+    s.onopen();
+    s.receive({type:"joined"});
+    s.receive({id:"same",command:"export_node_as_image",params:{}});
+    return posts.at(-1).id;
+  }
+  const first = pair(0);
+  sockets[0].close();
+  const second = pair(1);
+  function reply(id) { window.onmessage({source:parent,data:{pluginMessage:{type:"reply",id,result:"png"}}}); }
+  reply(first);
+  assert.equal(sockets[1].sent.length,1);
+  reply(second);
+  assert.equal(JSON.parse(sockets[1].sent[1]).id,"same");
 });
