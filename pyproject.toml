@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "yt-shorts-generator"
 version = "0.1.0"
-description = "Public interfaces for a shorts pipeline and Figma plugin"
+description = "Airflow batch workflows and public shorts and Figma interfaces"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

@@ -59,3 +59,15 @@ asset_output.*
 *.wav
 *.svg
 *.bin
+
+# Local authoring inputs and scheduler state
+prompts/
+prompt_engineering/
+*prompt*.py
+*prompt*.md
+*prompt*.txt
+airflow.cfg
+airflow.db*
+logs/
+*.sqlite3*
+*.json.generated

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+mkdir -p .runtime
+envdir=.runtime/airflow-env
+if [ ! -x "$envdir/bin/python" ]; then
+    "${PYTHON:-python3.12}" -m venv "$envdir"
+fi
+constraints=https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+if command -v uv >/dev/null; then
+    uv pip install --python "$envdir/bin/python" -c "$constraints" -r scripts/airflow/requirements.txt
+else
+    "$envdir/bin/python" -m pip install -c "$constraints" -r scripts/airflow/requirements.txt
+fi

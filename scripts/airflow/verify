@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+python="${AIRFLOW_PYTHON:-.runtime/airflow-env/bin/python}"
+if [ ! -x "$python" ]; then
+    echo 'Run scripts/airflow/setup first.' >&2
+    exit 1
+fi
+home=$(mktemp -d)
+trap 'rm -r "$home"' EXIT
+trap 'exit 1' INT TERM HUP
+# Never inherit a developer's Airflow database, connections or provider settings.
+isolated() {
+    env -i PATH="$PATH" HOME="$home" PYTHONPATH="$PWD/src:$PWD/dags" \
+        AIRFLOW_HOME="$home/airflow" AIRFLOW__CORE__DAGS_FOLDER="$PWD/dags" \
+        AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False AIRFLOW__CORE__LOAD_EXAMPLES=False \
+        AIRFLOW__CORE__UNIT_TEST_MODE=True AIRFLOW__LOGGING__LOGGING_LEVEL=ERROR \
+        SHORTS_PROVIDER=simulation SHORTS_STATE_DIR="$home/state" \
+        "$python" "$@"
+}
+isolated -m airflow db migrate > "$home/migrate.log" 2>&1 || { tail -30 "$home/migrate.log"; exit 1; }
+isolated -m unittest discover -s tests/airflow -p 'test_*.py'

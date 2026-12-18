@@ -1,0 +1,14 @@
+**
+!scripts/
+!scripts/airflow/
+!scripts/airflow/requirements.txt
+!dags/
+!dags/*.py
+!src/
+!src/yt_shorts/
+!src/yt_shorts/*.py
+!src/yt_shorts/operations/
+!src/yt_shorts/operations/*.py
+**/__pycache__/
+**/*.pyc
+**/.env*

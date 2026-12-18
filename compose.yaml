@@ -1,0 +1,113 @@
+name: yt-shorts-local
+
+x-airflow: &airflow
+  build: .
+  image: yt-shorts-airflow:local
+  environment:
+    AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://api:8080/execution/
+    AIRFLOW__CORE__FERNET_KEY: ${FERNET_KEY:?run init_env.py}
+    AIRFLOW__API_AUTH__JWT_SECRET: ${JWT_SECRET:?run init_env.py}
+    AIRFLOW__API__SECRET_KEY: ${API_SECRET:?run init_env.py}
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${DB_PASSWORD:?run init_env.py}@postgres/airflow
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:${DB_PASSWORD:?run init_env.py}@postgres/airflow
+    AIRFLOW__CELERY__BROKER_URL: redis://:${BROKER_PASSWORD:?run init_env.py}@redis:6379/0
+    AIRFLOW__CELERY__WORKER_CONCURRENCY: "2"
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    SHORTS_PROVIDER: simulation
+    SHORTS_STATE_DIR: /opt/airflow/state
+  volumes:
+    - logs:/opt/airflow/logs
+    - state:/opt/airflow/state
+  depends_on: &started
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    init:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_DB: airflow
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run init_env.py}
+    volumes:
+      - metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${BROKER_PASSWORD:?run init_env.py}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  init:
+    <<: *airflow
+    command: db migrate
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *airflow
+    command: api-server
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+
+  scheduler:
+    <<: *airflow
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  dag-processor:
+    <<: *airflow
+    command: dag-processor
+
+  triggerer:
+    <<: *airflow
+    command: triggerer
+
+  worker:
+    <<: *airflow
+    command: celery worker
+    depends_on:
+      <<: *started
+      api:
+        condition: service_healthy
+    stop_grace_period: 1m
+
+volumes:
+  metadata:
+  logs:
+  state:
