@@ -65,7 +65,7 @@ class ModelRun(unittest.TestCase):
             self.assertEqual(url, "https://api.openai.com/v1/responses")
             self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-only")
             request = kwargs["json"]
-            self.assertEqual(request["model"], "gpt-6.3-astra")
+            self.assertEqual(request["model"], "gpt-6.2-sol")
             self.assertEqual(request["reasoning"], {"effort": "high"})
             self.assertFalse(request["store"])
             name = request["text"]["format"]["name"]
@@ -99,6 +99,8 @@ class ModelRun(unittest.TestCase):
             self.task(stage)
         folder = simple_paths("example")[1]
         report = json.loads((folder / "process.json").read_text())
+        self.assertEqual(report["model"], "gpt-6.2-sol")
+        self.assertEqual(report["effort"], "high")
         self.assertEqual(report["calls"], 10)
         self.assertEqual(self.post.call_count, 10)
         self.assertEqual([s["stage"] for s in report["steps"]], list(STAGES))

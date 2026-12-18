@@ -58,7 +58,7 @@ class Clips(Output):
     narrations: list[str] = Field(min_length=1)
 
 
-MODEL = "gpt-6.3-astra"
+MODEL = "gpt-6.2-sol"
 EFFORT = "high"
 
 

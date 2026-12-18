@@ -8,7 +8,7 @@
 
 ### 수집부터 결과 확인까지
 
-기본값 `--llm off`에서는 공백 정리, 문장 분리, 제목과 본문 유무 검사로 진행한다. `--llm openai`에서는 공개용으로 새로 작성한 짧은 지시문을 사용한다. [OpenAI Responses API](https://developers.openai.com/api/docs/models/gpt-6.3-astra)로 `gpt-6.3-astra`에 `reasoning.effort=high`, `store=false`와 단계별 JSON 스키마를 전달한다. 모델 출력은 다음 단계에 넘기기 전에 검증한다.
+기본값 `--llm off`에서는 공백 정리, 문장 분리, 제목과 본문 유무 검사로 진행한다. `--llm openai`에서는 공개용으로 새로 작성한 짧은 지시문을 사용한다. OpenAI Responses API로 [`gpt-6.2-sol`](https://developers.openai.com/api/docs/models/gpt-6.2-sol)에 `reasoning.effort=high`, `store=false`와 단계별 JSON 스키마를 전달한다. 모델 출력은 다음 단계에 넘기기 전에 검증한다.
 
 | 순서 | 처리 내용 | OpenAI 사용 시 요청 수 |
 | --- | --- | --- |
