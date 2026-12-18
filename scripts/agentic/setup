@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Install the pinned starter at the project root without replacing local edits."""
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STARTER = ".tools/agentic-starter"
+TOOLS = (
+    ".agents",
+    ".claude",
+    ".codex",
+    "scripts/agy_login",
+    "scripts/dev",
+    "scripts/claude-agy-teamwork",
+    "scripts/codex-agy-teamwork",
+    "scripts/init_worktree.sh",
+    "scripts/worktree_path_policy.py",
+    "docs/rules",
+    "docs/skill-routing.md",
+    "docs/benchmark-principles.md",
+    "docs/licenses",
+)
+
+
+def git(folder, *args):
+    return subprocess.check_output(["git", "-C", folder, *args], text=True).strip()
+
+
+def main():
+    source = ROOT / STARTER
+    if not (source / ".git").exists():
+        subprocess.run(
+            ["git", "submodule", "update", "--init", "--", STARTER],
+            cwd=ROOT,
+            check=True,
+        )
+    revision = git(ROOT, "rev-parse", ":" + STARTER)
+    if git(source, "rev-parse", "HEAD") != revision or git(
+        source, "diff", "--name-only", "HEAD"
+    ):
+        sys.exit("스타터 버전 또는 로컬 변경을 확인하세요.")
+    paths = git(
+        source,
+        "-c",
+        "core.quotepath=false",
+        "ls-tree",
+        "-r",
+        "--name-only",
+        revision,
+        "--",
+        *TOOLS,
+    ).splitlines()
+    missing = []
+    for name in paths:
+        src, dest = source / name, ROOT / name
+        if any((ROOT / p).is_symlink() for p in Path(name).parents):
+            sys.exit(f"상위 경로가 링크입니다 · {name}")
+        if not os.path.lexists(dest):
+            missing.append(name)
+        elif (
+            src.is_symlink() and dest.is_symlink() and src.readlink() == dest.readlink()
+        ):
+            continue
+        elif (
+            not src.is_symlink()
+            and not dest.is_symlink()
+            and dest.is_file()
+            and src.read_bytes() == dest.read_bytes()
+        ):
+            continue
+        else:
+            sys.exit(f"기존 파일과 달라 설치를 중단합니다 · {name}")
+    for name in missing:
+        dest = ROOT / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / name, dest, follow_symlinks=False)
+    subprocess.run(
+        [sys.executable, "scripts/dev/sync_agents_skills.py", "--check"],
+        cwd=ROOT,
+        check=True,
+    )
+    print(
+        f"agentic-starter {revision[:7]} · {len(paths)}개 확인 · {len(missing)}개 설치"
+    )
+
+
+if __name__ == "__main__":
+    main()

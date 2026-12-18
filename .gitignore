@@ -71,3 +71,19 @@ airflow.db*
 logs/
 *.sqlite3*
 *.json.generated
+
+# Project-local copies installed from the pinned starter by scripts/agentic/setup.
+/scripts/agy_login/
+/scripts/claude-agy-teamwork
+/scripts/codex-agy-teamwork
+/scripts/dev/
+/scripts/init_worktree.sh
+/scripts/worktree_path_policy.py
+/docs/rules/
+/docs/skill-routing.md
+/docs/benchmark-principles.md
+/docs/licenses/
+.agent-memory/
+.teamwork/
+.claude-agy-teamwork/
+.codex-agy-teamwork/

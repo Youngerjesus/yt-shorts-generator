@@ -3,7 +3,21 @@ set -eu
 cd "$(dirname "$0")/.."
 case "$#" in
   0) ;;
-  1) [ "$1" = "--regression" ] || exit 2 ;;
+  1)
+    case "$1" in
+      --regression) ;;
+      --agentic)
+        if [ ! -f scripts/dev/sync_agents_skills.py ]; then
+          echo "먼저 scripts/agentic/setup을 실행하세요." >&2
+          exit 1
+        fi
+        git diff --check
+        "${PYTHON:-python3}" scripts/dev/sync_agents_skills.py --check
+        "${PYTHON:-python3}" scripts/dev/check_src_readmes.py --root "$PWD"
+        "${PYTHON:-python3}" -m pytest -q -p no:cacheprovider .claude/skills/neon-mode/tests/test_import_contract.py
+        exit 0 ;;
+      *) exit 2 ;;
+    esac ;;
   *) exit 2 ;;
 esac
 export PYTHON="${PYTHON:-python3}" PYTHONPATH=src
