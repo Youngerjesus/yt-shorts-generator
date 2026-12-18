@@ -10,7 +10,7 @@ Airflow 작업을 실행하고 쇼츠 제작 단계와 데이터 전달 형식�
 `src/yt_shorts/operations/`에 Airflow 운영 코드를 둔다. 나머지는 `src/yt_shorts/contract.py`, `src/yt_shorts/pipeline.py`, `src/yt_shorts/figma.py`, `src/yt_shorts/cli.py`에 나눈다.
 
 ## 인터페이스
-`scripts/airflow/run`은 `shorts_simple` DAG로 로컬 원고를 처리하고 결과를 확인한다. DAG는 `src/yt_shorts/operations/airflow.py`를 통해 작업 함수 `execute`를 호출한다. 상세는 [운영 안내](../../docs/airflow.md)에 있다.
+`scripts/airflow/run`은 `shorts_simple` DAG로 로컬 원고를 처리하고 단계별 보고서와 카드를 만든다. `--llm openai`로 공개용 지시문을 사용하는 모델 단계를 켠다. DAG는 `src/yt_shorts/operations/airflow.py`를 통해 작업 함수 `execute`를 호출한다. 상세는 [운영 안내](../../docs/airflow.md)에 있다.
 
 `read(path)`는 작업 파일을 `Shorts`로 읽고, `Shorts.to_json()`은 공개 형식을 검사한 뒤 문자열을 반환한다. `Generator.generate`와 `import_assets`는 각각 새 소재와 기존 결과를 받는 진입점이다.
 
@@ -24,4 +24,4 @@ Airflow 작업을 실행하고 쇼츠 제작 단계와 데이터 전달 형식�
 `yt-shorts check examples/shorts.json`으로 예제 형식을 확인한다. 실제 작업 파일을 익명화하는 용도로 사용하지 않는다.
 
 ## 기준(Source of Truth)
-데이터 형식은 `src/yt_shorts/operations/`에 Airflow 운영 코드를 둔다. 나머지는 `src/yt_shorts/contract.py`, 공개 범위는 `docs/public-scope.md`를 따른다.
+데이터 형식은 `src/yt_shorts/contract.py`, 공개 범위는 `docs/public-scope.md`를 따른다.

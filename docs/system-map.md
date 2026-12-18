@@ -2,9 +2,9 @@
 
 ## 간편 실행
 
-`scripts/airflow/run` → `shorts_simple` → 로컬 글 수집 → 문장 분리와 자막 배치 → SVG 카드 → JSON과 미리보기 검사 → 실행별 폴더
+`scripts/airflow/run` → `shorts_simple` → 로컬 글 수집 → 본문 정리와 선별 → 대본과 자막 배치 → SVG 카드 → JSON과 미리보기 검사 → 실행별 폴더
 
-[간편 제작 코드](../src/yt_shorts/operations/simple.py)는 공통 작업 함수를 재사용한다. [카드 제작 코드](../src/yt_shorts/operations/cards.py)는 글을 벡터 이미지로 만들고 출력 파일을 검사한다.
+[간편 제작 코드](../src/yt_shorts/operations/simple.py)는 공통 작업 함수를 재사용한다. `--llm openai` 선택 시 [모델 호출](../src/yt_shorts/operations/language.py)에서 선별, 분류, 평가와 제작을 처리한다. [진행 표시](../src/yt_shorts/operations/progress.py)는 터미널용 상태를 전달하고 [제작 보고서](../src/yt_shorts/operations/report.py)는 단계별 결과를 로컬에 남긴다. [카드 제작 코드](../src/yt_shorts/operations/cards.py)는 글을 벡터 이미지로 만들고 출력 파일을 검사한다.
 
 ## 운영용 DAG 네 개
 
