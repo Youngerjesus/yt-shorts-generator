@@ -25,6 +25,7 @@ build/
 .idea/
 .vscode/
 .runtime/
+/requirements/
 private/
 downloads/
 output/
