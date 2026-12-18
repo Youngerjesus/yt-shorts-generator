@@ -22,9 +22,20 @@ class Source:
     load_article: Callable[[str], str] | None = None
 
 
+@dataclass
+class CollectionStats:
+    articles: int = 0
+    candidates: int = 0
+    duplicates: int = 0
+    removed_elements: int = 0
+    images: int = 0
+
+
 class CrawlerDispatcher:
-    def __init__(self):
+    def __init__(self, accept: Callable[[dict], bool] | None = None):
+        self.accept = accept
         self._sources: dict[str, Source] = {}
+        self.stats = CollectionStats()
 
     def register(self, name: str, source: Source):
         origin(source.start)
@@ -36,18 +47,24 @@ class CrawlerDispatcher:
         if not self._sources or type(limit) is not int or limit < 1:
             raise ValueError("A source and a positive page limit are required")
         pages = 0
+        self.stats = CollectionStats()
         for name, source in self._sources.items():
-            for records in crawl_pages(source, limit):
+            for records in crawl_pages(source, limit, self.stats):
                 pages += 1
+                self.stats.candidates += len(records)
                 for url, data in records:
                     ref = sha256(f"{name}:{url}".encode()).hexdigest()
                     if store.contains("raw", ref):
+                        self.stats.duplicates += 1
                         continue
                     if "text" not in data:
                         if source.load_article is None:
                             raise ValueError("No article loader configured")
-                        data = read_article(source.load_article(url), data["title"])
-                    store.enqueue("raw", ref, data, run)
+                        data = read_article(
+                            source.load_article(url), data["title"], self.stats
+                        )
+                    if self.accept is None or self.accept(data):
+                        store.enqueue("raw", ref, data, run)
         return {
             "pages": pages,
             "sources": len(self._sources),
@@ -55,7 +72,7 @@ class CrawlerDispatcher:
         }
 
 
-def read_article(html: str, title: str) -> dict:
+def read_article(html: str, title: str, stats: CollectionStats | None = None) -> dict:
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html, "html.parser")
@@ -63,7 +80,11 @@ def read_article(html: str, title: str) -> dict:
     if body is None:
         raise ValueError("Article body is missing")
     for node in body.select("script, style, nav, aside"):
+        if stats is not None:
+            stats.removed_elements += 1
         node.decompose()
+    if stats is not None:
+        stats.images += len(body.select("img"))
     text = body.get_text(" ", strip=True)
     if not text:
         raise ValueError("Article body is empty")
@@ -74,7 +95,7 @@ def read_article(html: str, title: str) -> dict:
     return result
 
 
-def crawl_pages(source: Source, limit: int):
+def crawl_pages(source: Source, limit: int, stats: CollectionStats | None = None):
     """Read semantic article markup and follow same-origin pagination."""
     from bs4 import BeautifulSoup
 
@@ -85,6 +106,8 @@ def crawl_pages(source: Source, limit: int):
         soup = BeautifulSoup(source.load(page), "html.parser")
         records = []
         for article in soup.select("article"):
+            if stats is not None:
+                stats.articles += 1
             link = article.select_one("a[href]")
             body = article.select_one("[itemprop=articleBody]")
             if link is None:
@@ -96,7 +119,7 @@ def crawl_pages(source: Source, limit: int):
             if not title:
                 continue
             if body is not None:
-                records.append((target, read_article(str(article), title)))
+                records.append((target, read_article(str(article), title, stats)))
             elif source.load_article is not None:
                 records.append((target, {"title": title}))
         yield records
