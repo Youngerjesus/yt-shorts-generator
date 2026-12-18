@@ -1,5 +1,13 @@
 # 시스템 지도
 
+## 간편 실행
+
+`scripts/airflow/run` → `shorts_simple` → 로컬 글 수집 → 문장 분리와 자막 배치 → SVG 카드 → JSON과 미리보기 검사 → 실행별 폴더
+
+[간편 제작 코드](../src/yt_shorts/operations/simple.py)는 공통 작업 함수를 재사용한다. [카드 제작 코드](../src/yt_shorts/operations/cards.py)는 글을 벡터 이미지로 만들고 출력 파일을 검사한다.
+
+## 운영용 DAG 네 개
+
 ```text
 수집 DAG → raw → 전처리 DAG → ready → 선별 후 제작 DAG ─┐
 수동 입력 → manual → 수동 제작 DAG ──────────────────────┴→ assets

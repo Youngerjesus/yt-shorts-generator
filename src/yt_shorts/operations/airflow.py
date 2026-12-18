@@ -175,3 +175,21 @@ def assets_dag(*, manual):
             previous = commit
         previous >> end
     return dag
+
+
+def simple_dag():
+    """A single manual run from local collection to verified, readable assets."""
+    from .simple import STAGES, simple_task
+
+    with _dag("shorts_simple", None, 0) as dag:
+        previous = None
+        for stage in STAGES:
+            current = PythonOperator(
+                task_id=stage,
+                python_callable=simple_task,
+                show_return_value_in_logs=False,
+            )
+            if previous is not None:
+                previous >> current
+            previous = current
+    return dag

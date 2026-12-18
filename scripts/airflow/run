@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Bootstrap one isolated, local Airflow run and retain only finished artifacts."""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Airflow로 로컬 원고에서 세로 카드와 쇼츠 JSON을 만듭니다."
+    )
+    parser.add_argument(
+        "source",
+        type=Path,
+        nargs="?",
+        default=ROOT / "examples/story.html",
+        help="UTF-8 텍스트(첫 줄은 제목) 또는 게시물 한 개가 담긴 HTML",
+    )
+    args = parser.parse_args()
+    source = args.source.resolve()
+    if not source.is_file() or source.suffix.lower() not in {".txt", ".html"}:
+        parser.error("읽을 수 있는 .txt 또는 .html 파일을 지정하세요.")
+    python = ROOT / ".runtime/airflow-env/bin/python"
+    if not python.is_file() or subprocess.call(
+        [
+            python,
+            "-I",
+            "-c",
+            "from importlib.util import find_spec; assert find_spec('airflow') and find_spec('bs4')",
+        ],
+        stderr=subprocess.DEVNULL,
+    ):
+        print("Airflow 환경을 설치합니다.", flush=True)
+        subprocess.run([ROOT / "scripts/airflow/setup"], check=True)
+    outputs = ROOT / ".runtime/shorts"
+    outputs.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=outputs) as tmp:
+        home = Path(tmp)
+        env = {
+            "HOME": tmp,
+            "PATH": os.environ["PATH"],
+            "PYTHONPATH": str(ROOT / "src"),
+            "AIRFLOW_HOME": str(home / "airflow"),
+            "AIRFLOW__CORE__DAGS_FOLDER": str(ROOT / "dags"),
+            "AIRFLOW__CORE__LOAD_EXAMPLES": "False",
+            "AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION": "False",
+            "AIRFLOW__LOGGING__LOGGING_LEVEL": "ERROR",
+            "SHORTS_STATE_DIR": str(home / "state"),
+            "SHORTS_INPUT": str(source),
+        }
+        print("Airflow 실행 중 · 수집 → 전처리 → 카드 제작 → 결과 검사", flush=True)
+        for command in (
+            ["airflow", "db", "migrate"],
+            ["yt_shorts.operations.run_simple", str(outputs)],
+        ):
+            result = subprocess.run(
+                [python, "-m", *command],
+                cwd=ROOT,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode:
+                # Only pass through a known stage name, never the input or a stack trace.
+                failed = [
+                    line
+                    for line in result.stdout.splitlines()
+                    if line.startswith("FAILED_STAGE=")
+                ]
+                stage = failed[-1].split("=", 1)[1] if failed else command[0]
+                print(
+                    f"실행 실패 ({stage}). 입력 형식과 Airflow 설치 상태를 확인하세요.",
+                    file=sys.stderr,
+                )
+                return 1
+        print(result.stdout.strip())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

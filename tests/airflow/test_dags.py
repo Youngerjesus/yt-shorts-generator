@@ -29,7 +29,7 @@ class Definitions(unittest.TestCase):
         ]
         self.assertEqual(
             {d.dag_id: len(d.tasks) for d in dags},
-            {CRAWL: 4, PREP: 12, AUTO: 11, MANUAL: 10},
+            {CRAWL: 4, PREP: 12, AUTO: 11, MANUAL: 10, "shorts_simple": 15},
         )
         for dag in dags:
             self.assertFalse(dag.catchup)
