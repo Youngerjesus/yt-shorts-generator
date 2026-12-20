@@ -6,9 +6,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2]
-STARTER = ".tools/agentic-starter"
+STARTER = "https://github.com/Youngerjesus/agentic-starter.git"
+REVISION = "8361fa472889189e7ab3c8d8011824347c984eea"
 TOOLS = (
     ".agents",
     ".claude",
@@ -31,18 +33,17 @@ def git(folder, *args):
 
 
 def main():
-    source = ROOT / STARTER
-    if not (source / ".git").exists():
-        subprocess.run(
-            ["git", "submodule", "update", "--init", "--", STARTER],
-            cwd=ROOT,
-            check=True,
-        )
-    revision = git(ROOT, "rev-parse", ":" + STARTER)
-    if git(source, "rev-parse", "HEAD") != revision or git(
-        source, "diff", "--name-only", "HEAD"
-    ):
-        sys.exit("스타터 버전 또는 로컬 변경을 확인하세요.")
+    runtime = ROOT / ".runtime"
+    runtime.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=runtime) as folder:
+        source = Path(folder)
+        git(source, "init", "--quiet")
+        git(source, "fetch", "--quiet", "--depth=1", STARTER, REVISION)
+        git(source, "checkout", "--quiet", "--detach", REVISION)
+        install(source, REVISION)
+
+
+def install(source, revision):
     paths = git(
         source,
         "-c",
