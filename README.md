@@ -1,53 +1,57 @@
 # yt-shorts-generator
 
-**직접 준비한 이야기 한 편을 한국어 쇼츠 대본과 화면별 자막으로 만드는 반자동 제작 도구입니다.** 원고를 다듬는 LLM 파이프라인과 작업 순서를 관리하는 Apache Airflow를 결합했습니다. 완성된 자막에 삽화를 연결하면 Figma MCP로 쇼츠 화면을 만들고 PNG로 내보낼 수 있습니다.
+**English** · [한국어](README.ko.md)
 
-초기에는 에펨코리아에서 게시글을 수집해 이야기 소재로 썼습니다. 관련 규정을 검토한 뒤 해당 사이트에서 자동 수집을 중단했습니다. 지금은 사용자가 원하는 이야기를 텍스트나 HTML 파일로 넣습니다. 간편 실행에서 **수집**은 이 파일에서 제목과 본문을 읽는 단계입니다.
+Turn a story into a **Korean YouTube Shorts script and screen-by-screen captions**. Preview the captions in your browser, then use Figma MCP to lay them out with your own illustrations and export the finished screens as PNGs.
 
-| 하고 싶은 일 | 어디서 시작하나요? | 결과 |
+Apache Airflow runs the workflow. By default, it keeps your wording and splits the text into captions locally. An optional LLM pipeline writes and compares multiple scripts, picks a title, and breaks the narration into scenes. You review the wording and line breaks before creating the final screens.
+
+| Goal | Start here | What you get |
 | --- | --- | --- |
-| 예제로 흐름 익히기 | [오프라인 실행](#예제로-실행하기) | 원문을 화면별로 나눈 자막과 HTML 미리보기 |
-| 내 이야기를 쇼츠용으로 각색하기 | [원고 준비](#내-원고-사용하기) 후 [OpenAI 모드](#openai로-대본-다시-쓰기) | 새 제목, 다듬은 내레이션, 장면별 자막과 선택 이유 |
-| 쇼츠 화면 만들기 | [Figma MCP 연결](docs/figma-mcp.md) | 검수한 자막과 준비한 그림을 조합한 PNG |
+| Try the example without an API key | [Quick start](#quick-start) | A caption preview and a report for all 15 steps |
+| Adapt your own story | [Prepare a story](#use-your-own-story), then [enable OpenAI](#rewrite-the-script-with-openai) | A new title, revised narration, captions, and the reasons behind each script choice |
+| Create the visuals | [Connect Figma MCP](#export-screens-with-figma-mcp) | PNGs with captions and optional illustrations |
 
-오프라인 실행과 OpenAI 모드는 Docker와 Figma 없이 동작합니다. [제작 흐름도](docs/system-map.md)에서 자동화한 단계와 사람이 검수하는 지점을 한눈에 볼 수 있습니다.
+Both text modes work without Docker or Figma. The public release skips illustration generation. Video encoding and YouTube uploads are outside the [project scope](VISION.md).
 
-실제 제작에 사용한 **원본 프롬프트는 모두 제외**했고, 공개 버전에는 동작을 이해하고 실행할 수 있도록 새로 쓴 짧은 지시문만 넣었습니다. 영상 인코딩과 유튜브 업로드는 [프로젝트 범위](VISION.md)에서 제외됩니다.
+## Quick start
 
-## 예제로 실행하기
-
-Python 3.12가 설치된 환경에서 저장소 루트로 이동해 아래 명령을 실행하세요. 처음에는 Airflow 전용 가상 환경을 만들고 의존성을 설치하므로 인터넷 연결이 필요합니다.
+With Python 3.12 installed, run this command from the repository root. The first run needs internet access to create a dedicated Airflow environment and install dependencies.
 
 ```sh
 scripts/airflow/run examples/story.html
 ```
 
-[예제 게시물](examples/story.html) 한 편을 로컬에서 읽습니다. 게시판이나 기존 DB에 접속하지 않습니다. 기본값인 `--llm off`에서는 API 키 없이 원문을 문장으로 나눠 자막을 만듭니다. 예제 실행이 끝나면 다음 요약과 결과 파일 네 개의 경로가 표시됩니다.
+The runner reads one [sample story](examples/story.html) from disk. The default mode (`--llm off`) works offline without an API key. It uses a temporary SQLite database. The terminal prints a summary in Korean followed by four file paths.
 
 ```text
 완료 · 성공 14개 · 이미지 생성 SKIP 1개 · 클립 3개
 ```
 
-`index.html`을 브라우저에서 열어 자막을 확인하세요. 예제의 두 번째 문장은 다음처럼 한 화면에 배치됩니다.
+This means 14 steps succeeded, image generation was skipped, and the story produced three clips. Open `index.html` in a browser. The second sentence, “A puddle held the blue sky,” appears on one screen like this.
 
 > 웅덩이 하나에<br>
 > 파란 하늘이 들어<br>
 > 있었다.
 
-**장면**은 이야기 속 한 상황이고, **클립**은 한 화면 분량의 자막 묶음입니다. 한 장면의 내레이션이 길면 여러 클립으로 나뉩니다. **제작 과정**에서 01단계의 수집 결과와 04단계의 정리된 본문을 비교할 수 있습니다.
+A **scene** is a moment in the story. A **clip** holds one screenful of captions. A long scene can span several clips. Follow **제작 과정** (Production process) to compare the text extracted in step 01 with the cleaned version in step 04.
 
-| `.runtime/shorts/<실행별 폴더>/` | 내용 |
+Each run creates a new folder under `.runtime/shorts/`.
+
+| File | Contents |
 | --- | --- |
-| `index.html` | 클립별 자막 미리보기와 제작 과정 링크 |
-| `process.html` | 수집 통계와 본문, 정리된 문장, 모델 판정과 후보별 결과 |
-| `process.json` | 15단계별 처리 결과와 소요 시간, 모델 호출 내역 |
-| `shorts.json` | 제목과 클립별 자막. 모든 `image` 필드는 `null` |
+| `index.html` | Caption preview for each clip and a link to the report |
+| `process.html` | Source text, extraction statistics, cleaned sentences, and any model decisions and drafts |
+| `process.json` | Results and timings for all 15 steps, including model calls |
+| `shorts.json` | Title and captions for each clip, with every `image` set to `null` |
 
-### 내 원고 사용하기
+**Keep your input and output files private.** The reports include the original story and intermediate drafts.
 
-파일 경로 없이 `scripts/airflow/run`을 실행하면 `.runtime/story.txt`를 우선 사용합니다. 이 파일이 없으면 예제 게시물을 읽습니다. 다른 원고를 사용하려면 아래처럼 파일 경로를 지정하세요.
+## Use your own story
 
-UTF-8 텍스트의 첫 줄에 제목을 쓰고 둘째 줄부터 본문을 씁니다. 오프라인에서는 줄바꿈이나 문장 부호 뒤의 공백에서 장면이 나뉩니다. 긴 문장은 여러 클립에 걸쳐 표시됩니다.
+Early versions collected posts from the Korean forum FM Korea (에펨코리아). After reviewing the site's rules, we stopped scraping it. Today you provide a story as a local text or HTML file. In the single-story runner, the step labeled **수집** (Collection) reads the title and body from that file.
+
+For a UTF-8 text file, put the title on the first line and the story on the following lines. This example creates a short Korean diary entry about a morning walk.
 
 ```sh
 mkdir -p .runtime
@@ -55,50 +59,52 @@ printf '산책 일기\n오늘은 해가 일찍 떴다.\n강가에 도착하니 �
 scripts/airflow/run .runtime/walk.txt
 ```
 
-매번 새 결과 폴더를 만듭니다. 원문과 중간 결과가 보고서에 포함되므로 원고와 결과물을 공개 저장소에 추가하지 마세요. 동영상 인코딩이나 업로드는 수행하지 않습니다.
+Offline mode starts a new scene at a line break or at whitespace after sentence-ending punctuation. For HTML input, follow the [single-article example](examples/story.html). With no file argument, `scripts/airflow/run` looks for `.runtime/story.txt` first and falls back to the sample story.
 
-### OpenAI로 대본 다시 쓰기
+## Rewrite the script with OpenAI
 
-**제목·본문과 단계별 중간 결과가 OpenAI에 전송되며 비용이 발생합니다.** 저장소 루트의 `.env`에 `OPENAI_API_KEY`를 설정하세요. `.env`가 없으면 같은 이름의 환경 변수를 읽습니다. 전송할 파일을 명시하면 로컬 기본 원고를 실수로 보내는 일을 피할 수 있습니다.
+**This mode sends the title, story, and intermediate results to OpenAI and incurs API charges.** Set `OPENAI_API_KEY` in a `.env` file at the repository root. If that file is absent, the runner reads the environment variable of the same name.
+
+Specify the file explicitly so you know which story will be sent. This command uses the diary entry from the previous section and leaves the source file unchanged.
 
 ```sh
 scripts/airflow/run .runtime/walk.txt --llm openai
 ```
 
-`gpt-6.2-sol`을 추론 강도 `high`로 사용합니다. 선별을 통과해 제작을 마친 글 한 편당 총 10회 요청합니다. 후보를 한 번에 여러 개 작성하므로 사용 비용은 원고와 후보의 길이에 따라 달라집니다. 위 명령은 앞에서 만든 산책 일기를 사용하며 원고 파일은 그대로 둡니다.
+The runner uses `gpt-6.2-sol` with reasoning effort set to `high`. The runner makes **10 API requests** for each story that passes screening and completes the workflow. The cost varies with the length of the story and the generated drafts. All original production prompts have been excluded. The public version uses short instructions written specifically for this release.
 
-### 대본을 여러 편 쓰고 한 편을 고르는 이유
+### Why generate several drafts?
 
-실제 제작에서 시도한 프롬프트 엔지니어링 기법 중 **같은 이야기로 여러 대본을 만든 뒤 가장 좋은 한 편을 고르는 방식**이 가장 효과적이었습니다. [Self-Consistency](https://arxiv.org/abs/2203.11171)에서 여러 답을 비교하는 아이디어를 가져왔습니다. 원 논문은 여러 추론 경로에서 일치하는 답을 찾습니다. 대본은 같은 사건도 여러 방식으로 표현할 수 있어, 여기서는 모델이 각 단계의 입력과 후보를 대조해 가장 좋은 하나를 고릅니다(Best-of-N).
+Of the prompting techniques we tried in production, **writing several versions of the same story and choosing the strongest one** worked best for us. The idea came from [Self-Consistency](https://arxiv.org/abs/2203.11171), which looks for agreement across reasoning paths. A story can have many equally valid tellings, so we adapted the idea into a best-of-N selection process. The model compares each candidate with the input to that step and picks the one that best preserves the events and sounds natural aloud.
 
-`process.html`을 열면 다음 결정을 따라갈 수 있습니다.
+Open `process.html` to follow the decisions.
 
-1. **10단계 · 초안 작성** — 모델이 같은 원고로 표현과 호흡이 다른 대본 5개를 한 번에 씁니다. 별도 요청으로 사건과 순서를 잘 보존하면서 읽기 자연스러운 후보를 고르고, 선택한 대본에 제목을 붙입니다.
-2. **11단계 · 퇴고** — 선택된 초안을 다시 5가지로 다듬고 한 편을 고릅니다. 두 단계 모두 후보 전체와 선택 이유를 기록합니다.
-3. **12단계 · 화면 구성** — 최종 내레이션을 장면과 클립으로 나눕니다. 원문과 대조해 빠지거나 새로 생긴 사건이 없는지 확인하세요.
+1. **Step 10 · Draft.** The model writes five scripts in one request, varying the wording and pacing. A separate request selects one, then the model writes a title for it.
+2. **Step 11 · Revise.** The model produces five revisions of the selected draft and chooses one. The report shows all candidates and the reason for each choice in both rounds.
+3. **Step 12 · Compose.** The model divides the final narration into scenes and clips. Compare it with the original story to catch missing or invented events.
 
-두 모드 모두 13단계에 `[13/15] SKIP  이미지 생성 (create_images)`을 표시합니다. 이미지 API를 호출하거나 이미지 파일을 만들지 않습니다. 터미널에는 단계별 진행 상태와 처리 건수, 모델 요청·응답 여부와 소요 시간이 표시됩니다. 오류나 선별 탈락으로 중단되면 완료 결과를 저장하지 않습니다.
+In both modes, step 13 displays `[13/15] SKIP  이미지 생성 (create_images)`. It makes no image API calls and creates no image files. The terminal shows progress, item counts, model request and response status, and elapsed time. If screening rejects a story or a step fails, the runner does not save a completed result.
 
-[Airflow 운영 안내](docs/airflow.md)에서 15단계별 처리 내용과 모델 호출 횟수, 운영용 DAG 네 개의 재시도와 복구, Docker Compose 사용법을 확인할 수 있습니다.
+The [Airflow guide](docs/airflow.md) covers all 15 steps, request counts, retries and recovery for the four operational DAGs, and Docker Compose setup.
 
-## 대본에서 Figma 화면까지
+## Review Korean captions
 
-### 자막은 왜 사람이 검수하나요?
+We tried both model-based and rule-based approaches to fully automate Korean caption breaks. Neither consistently captured the rhythm of the narration and the space available on screen. The workflow calculates line breaks automatically and leaves the final edit to a person.
 
-모델과 규칙으로 한국어 자막 분할을 여러 차례 자동화해 봤지만, 문맥에 맞는 끊어 읽기와 실제 화면에서의 가독성을 매번 만족시키기 어려웠습니다. 그래서 **줄바꿈은 자동으로 계산하고 최종 판단은 사람이 합니다.**
+Both modes use the same [rule-based caption splitter](src/yt_shorts/subtitles.py). It considers word boundaries, Korean particles, punctuation, and short quotations, with a limit of **10 characters per line and three lines per screen**.
 
-두 모드 모두 [규칙 기반 분할 코드](src/yt_shorts/subtitles.py)가 어절, 조사, 문장부호와 짧은 인용구를 고려해 한 줄 최대 10자, 한 화면 최대 3줄로 나눕니다. `index.html`을 보며 소리 내어 읽어 보세요. 대사가 어색하게 끊기는 부분은 `shorts.json`의 자막을 조정하고, Figma에서 실제 글꼴로도 확인합니다.
+Read the captions aloud while looking at `index.html`. If a break interrupts a phrase, adjust the subtitle lines in `shorts.json`. Check the result again in Figma with the actual font.
 
-### 삽화와 자막으로 화면 만들기
+## Export screens with Figma MCP
 
-과거에는 주로 **KlingAI**로 장면 삽화를 만들었습니다. 공개 버전은 이 생성 단계를 생략합니다(`SKIP`). [Figma MCP 서버와 플러그인](docs/figma-mcp.md)을 연결하면 다음 두 작업을 자동화할 수 있습니다.
+We originally used **KlingAI** for most scene illustrations. In this release, supply your own artwork or create caption-only screens. The [Figma MCP server and plugin guide](docs/figma-mcp.md) explains how to connect your template and map illustrations to clips.
 
-1. `render_shorts`가 완성된 `shorts.json`을 읽고 클립마다 템플릿을 복제해 자막과 미리 준비한 삽화를 배치합니다. 그림 없이 자막만 배치할 수도 있습니다.
-2. 사람이 화면을 검수한 뒤 `export_shorts`를 실행하면 선택한 화면이 순서대로 PNG 이미지로 저장됩니다.
+1. Run `render_shorts` on the reviewed `shorts.json`. The plugin creates instances of your template and fills in the captions and any linked artwork. You can reveal lines progressively or show them all at once.
+2. Review the screens in Figma, then run `export_shorts` to save the selected screens as numbered PNG files in order.
 
-## Docker 없이 MongoDB와 GridFS로 실행하기
+## Run MongoDB and GridFS without Docker
 
-Python 3.12와 로컬 `mongod`가 필요합니다. `mongod`가 PATH에 없으면 `MONGOD` 환경 변수에 실행 파일의 절대 경로를 지정하세요.
+The single-story runner uses SQLite by default. To try MongoDB and GridFS, install Python 3.12 and a local `mongod` executable. If `mongod` is outside your `PATH`, set `MONGOD` to its absolute path.
 
 ```sh
 scripts/airflow/setup
@@ -106,11 +112,13 @@ scripts/airflow/with-mongo scripts/airflow/run examples/story.html --mongo
 scripts/airflow/verify --mongo
 ```
 
-검증용 DB는 명령이 끝나면 자동 삭제됩니다. HTML과 JSON은 실행 폴더에 남습니다. 저장 자료를 유지하려면 [Compose와 MongoDB 운영 안내](docs/airflow.md)를 참고하세요.
+Each command that starts a temporary database removes it on exit. The HTML and JSON files remain in the run folder. For persistent storage, see the [Compose and MongoDB guide](docs/airflow.md).
 
-## Python CLI 사용하기
+<a id="python-cli-사용하기"></a>
 
-Python 3.11 이상에서 실행합니다. 형식 검사에는 외부 서비스나 API 키가 필요 없습니다.
+## Python CLI
+
+The standalone CLI requires Python 3.11 or later. You can validate a file locally without external services or API keys.
 
 ```sh
 python3 -m venv .venv
@@ -119,9 +127,9 @@ python -m pip install -e .
 yt-shorts check examples/shorts.json
 ```
 
-`형식 확인 완료 · 클립 2개`가 출력됩니다. [예제](examples/shorts.json)는 직접 만든 가상 데이터입니다.
+The [sample file](examples/shorts.json) uses fictional data. The message `형식 확인 완료 · 클립 2개` means the file passed validation and contains two clips.
 
-설치한 CLI로 다음 작업도 할 수 있습니다.
+To generate and validate captions locally, run both commands in the same environment.
 
 ```sh
 mkdir -p .runtime/cli
@@ -129,33 +137,40 @@ yt-shorts generate examples/story.html > .runtime/cli/shorts.json
 yt-shorts check .runtime/cli/shorts.json
 ```
 
-`generate`는 로컬 텍스트 제작 단계를 실행하고 이미지 생략 안내를 표준 오류에 표시합니다. 단계별 보고서와 모델 호출은 Airflow 명령에서 지원합니다. `yt-shorts import 경로/asset_output.json`은 기존 자막과 이미지 참조를 공개 형식으로 변환합니다. 실제 이미지 주소는 출력하지 않습니다.
+`generate` writes JSON to standard output and the image-skip notice to standard error. Use the Airflow runner for step-by-step reports and model calls. To convert existing captions and image references to the public format, run `yt-shorts import path/to/asset_output.json`. The output omits the original image URLs.
 
-## 파인튜닝 데이터 합성
+## Data synthesis for fine-tuning
 
-KlingAI에서 의도한 장면을 안전하게 생성하고 재시도 비용을 줄이기 위해, **이미지 프롬프트를 작성하는 언어 모델**에 데이터 합성과 파인튜닝을 결합하는 시도를 했습니다. 실제 그림을 보고 실패한 묘사는 고치고 성공한 묘사는 학습 예시로 선별했습니다. [실험 배경과 설계에 영향을 준 핵심 논문 6편](docs/data-synthesis.md)을 별도로 정리했습니다.
+We explored combining synthetic data with fine-tuning to make KlingAI illustration generation safer and reduce costly retries. The training target was the **language model that writes image prompts**. We reviewed the resulting illustrations, revised descriptions that missed the intended scene, and kept successful examples for training. The [research notes](docs/data-synthesis.md) explain the experiment and the six papers that shaped it.
 
-아래는 쇼츠 한 편을 만드는 과정과 독립적으로 실행하는 학습 자료 준비 예제입니다. 모델 학습이나 KlingAI 호출은 실행하지 않습니다.
+You can prepare training examples independently of the Shorts workflow. This command runs offline, skips image generation, and does not train a model or call KlingAI.
 
 ```sh
 yt-shorts synthesis prepare examples/scenes.json .runtime/synthesis/demo
 ```
 
-[가상 장면](examples/scenes.json)을 [품질·복잡성·다양성에 따라 선별](docs/scene-selection.md)하고 중복 검사 뒤 묘사 후보를 만듭니다. `synthesis judge`로 가상 판정을 재생하거나 준비한 그림을 평가해 실패한 후보를 다시 작성할 수 있습니다. [합성 CLI 안내](docs/synthesis-cli.md)에서 그림을 보고 판정을 기록하는 방법, 피드백을 반영해 후보를 고치는 방법과 채택한 예시를 학습·검증용 JSONL로 저장하는 방법을 확인하세요. 기본 실행은 오프라인이며 이미지 생성은 `SKIP`입니다.
+The command selects [fictional scenes](examples/scenes.json) for [quality, complexity, and diversity](docs/scene-selection.md), checks for duplicates, and drafts descriptions. Use `yt-shorts synthesis judge` to replay simulated judgments or evaluate illustrations you supply. The [synthesis CLI guide](docs/synthesis-cli.md) covers recording judgments, revising candidates from feedback, and exporting accepted examples as training and validation JSONL files.
 
-## 작업 파일
+## File format
 
-| 필드 | 형식 |
+| Field | Required value |
 | --- | --- |
-| `title` | 비어 있지 않은 제목 |
-| `clips` | 한 개 이상의 클립을 담은 배열 |
-| `clips[].subtitles` | 한 개 이상의 빈칸이 아닌 문자열을 담은 배열 |
-| `clips[].image` | 영문, 숫자, `-`, `_`로 만든 이미지 이름 또는 `null` |
+| `title` | A nonblank string |
+| `clips` | An array containing at least one clip |
+| `clips[].subtitles` | An array containing at least one string, with no blank entries |
+| `clips[].image` | An image name using only ASCII letters, digits, hyphens, and underscores, or `null` |
 
-추가 필드는 허용하지 않습니다. 제목과 자막의 내용은 검사 대상에서 제외되므로 실제 작업 파일을 커밋하지 마세요. [공개 범위](docs/public-scope.md)를 먼저 확인하세요.
+The validator rejects extra fields. It checks structure and cannot identify sensitive content in titles or captions. Review the [public release guidelines](docs/public-scope.md) before committing any examples.
 
-## 개발
+## Development
 
-`scripts/verify`로 Python과 Node.js 20 이상의 기본 검사를 실행합니다. `scripts/airflow/setup` 또는 첫 간편 실행으로 Airflow 환경을 설치한 다음 `scripts/verify --regression`으로 통합 검사를 포함한 전체 테스트를 실행합니다. 검사에는 기본 Python 환경에도 위 CLI 의존성이 필요합니다. 자동 검사는 Figma와 OpenAI 응답을 모의로 대체합니다. 실제 MongoDB 검사는 별도 명령입니다. 개발용 스킬은 [agentic-starter 설치와 검사](docs/agentic.md)를 참고하세요. 플러그인을 직접 확인하는 방법은 [Figma 안내](src/figma/README.md)에 있습니다.
+Install the [Python CLI](#python-cli) dependencies in your active environment and use Node.js 20 or later. Run `scripts/verify` for the basic Python and JavaScript checks. For the full regression suite, including Airflow integration tests, run the following from the repository root.
 
-[목표](VISION.md) · [시스템 지도](docs/system-map.md) · [문서 목록](docs/document-map.md)
+```sh
+scripts/airflow/setup
+scripts/verify --regression
+```
+
+Automated tests simulate OpenAI and Figma responses. Run `scripts/airflow/verify --mongo` separately to test a real local MongoDB instance. See the [Figma plugin guide](src/figma/README.md) for manual testing and the [agentic-starter guide](docs/agentic.md) for optional development tools.
+
+The supporting guides are in Korean. Start with the [project goals](VISION.md), [system map](docs/system-map.md), or [documentation index](docs/document-map.md).
