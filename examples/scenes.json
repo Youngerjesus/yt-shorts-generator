@@ -1,0 +1,87 @@
+[
+  {
+    "story_id": "workshop",
+    "category": "손동작",
+    "scene": "도예가가 물레 위에서 그릇을 빚는다.",
+    "details": "젖은 흙을 양손으로 감싸고 두 엄지는 그릇 안쪽 가장자리에 닿아 있다.",
+    "visual": {
+      "single_frame": true,
+      "consistent": true,
+      "subject": "도예가",
+      "action": "빚기",
+      "space": "물레 위",
+      "checks": [
+        "양손이 흙에 닿는다",
+        "엄지가 그릇 안쪽에 있다"
+      ]
+    }
+  },
+  {
+    "story_id": "rain",
+    "category": "시선",
+    "scene": "산책하던 사람이 웅덩이에 비친 무지개를 발견한다.",
+    "details": "고개를 숙인 사람의 발끝 앞 물 위에 무지개가 비친다.",
+    "visual": {
+      "single_frame": true,
+      "consistent": true,
+      "subject": "산책하는 사람",
+      "action": "발견",
+      "space": "발밑 물웅덩이",
+      "checks": [
+        "사람이 내려다본다",
+        "무지개가 물에 비친다"
+      ]
+    }
+  },
+  {
+    "story_id": "station",
+    "category": "두 사람",
+    "scene": "승강장에서 두 친구가 작별 인사를 한다.",
+    "details": "한 명은 기차 창 안에서, 다른 한 명은 창 밖에서 서로 손바닥을 마주 댄다.",
+    "visual": {
+      "single_frame": true,
+      "consistent": true,
+      "subject": "두 친구",
+      "action": "작별 인사",
+      "space": "기차 창가",
+      "checks": [
+        "한 명은 창 안에 있다",
+        "한 명은 승강장에 있다",
+        "손바닥이 창을 사이에 두고 마주 본다"
+      ]
+    }
+  },
+  {
+    "story_id": "park",
+    "category": "동작",
+    "scene": "강아지가 공중에 뜬 원반을 낚아챈다.",
+    "details": "네 발이 모두 잔디에서 떨어져 있고 원반 끝을 입에 물었다.",
+    "visual": {
+      "single_frame": true,
+      "consistent": true,
+      "subject": "강아지",
+      "action": "원반 물기",
+      "space": "공중",
+      "checks": [
+        "네 발이 잔디에서 떨어져 있다",
+        "원반이 입에 물려 있다"
+      ]
+    }
+  },
+  {
+    "story_id": "garden",
+    "category": "손동작",
+    "scene": "정원사가 작은 화분에 물을 준다.",
+    "details": "기울인 물뿌리개 끝에서 새싹 옆 흙으로 물줄기가 이어진다.",
+    "visual": {
+      "single_frame": true,
+      "consistent": true,
+      "subject": "정원사",
+      "action": "물주기",
+      "space": "화분 옆",
+      "checks": [
+        "물뿌리개 끝과 흙 사이에 물줄기가 이어진다"
+      ]
+    }
+  }
+]

@@ -94,6 +94,14 @@ yt-shorts check .runtime/cli/shorts.json
 
 `generate`는 로컬 텍스트 제작 단계를 실행하고 이미지 생략 안내를 표준 오류에 표시합니다. 단계별 보고서와 모델 호출은 Airflow 명령에서 지원합니다. `yt-shorts import 경로/asset_output.json`은 기존 자막과 이미지 참조를 공개 형식으로 변환합니다. 실제 이미지 주소는 출력하지 않습니다.
 
+## 파인튜닝 데이터 합성
+
+```sh
+yt-shorts synthesis prepare examples/scenes.json .runtime/synthesis/demo
+```
+
+[가상 장면](examples/scenes.json)을 [품질·복잡성·다양성에 따라 선별](docs/scene-selection.md)하고 중복 검사 뒤 묘사 후보를 만듭니다. `synthesis judge`로 가상 판정을 재생하거나 준비한 그림을 평가해 실패한 후보를 다시 작성할 수 있습니다. [합성 CLI 안내](docs/synthesis-cli.md)에서 그림을 보고 판정을 기록하는 방법, 피드백을 반영해 후보를 고치는 방법과 채택한 예시를 학습·검증용 JSONL로 저장하는 방법을 확인하세요. 기본 실행은 오프라인이며 이미지 생성은 `SKIP`입니다.
+
 ## 작업 파일
 
 | 필드 | 형식 |

@@ -66,7 +66,7 @@ class Language:
     def __init__(self):
         self.events = []
 
-    def ask(self, label, instruction, data, schema):
+    def ask(self, label, instruction, data, schema, *, image_url=None):
         env_file = os.environ.get("SHORTS_ENV_FILE")
         if env_file and Path(env_file).is_file():
             key = dotenv_values(env_file, interpolate=False).get("OPENAI_API_KEY")
@@ -92,6 +92,16 @@ class Language:
                 }
             },
         }
+        if image_url is not None:
+            payload["input"] = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "input_text", "text": payload["input"]},
+                        {"type": "input_image", "image_url": image_url},
+                    ],
+                }
+            ]
         try:
             response = httpx.post(
                 "https://api.openai.com/v1/responses",

@@ -43,6 +43,8 @@ asset_output.*
 *.zip
 *.fig
 !examples/shorts.json
+!examples/scenes.json
+!examples/judgments.json
 .codex/
 .claude/
 .agents/

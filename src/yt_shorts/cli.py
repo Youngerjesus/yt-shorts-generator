@@ -7,6 +7,7 @@ from pathlib import Path
 from .contract import read
 from .operations.progress import PublicError
 from .pipeline import Generator, import_assets
+from .synthesis.cli import configure, run_command
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -18,7 +19,10 @@ def main(argv: list[str] | None = None) -> int:
         ("import", "기존 결과 변환"),
     ):
         commands.add_parser(name, help=description).add_argument("source", type=Path)
+    configure(commands.add_parser("synthesis", help="이미지 묘사 파인튜닝 데이터 합성"))
     args = parser.parse_args(argv)
+    if args.command == "synthesis":
+        return run_command(args)
     try:
         if args.command == "check":
             shorts = read(args.source)
@@ -35,3 +39,7 @@ def main(argv: list[str] | None = None) -> int:
         print("입력 파일이나 작업 형식을 확인하세요.", file=sys.stderr)
         return 2
     return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

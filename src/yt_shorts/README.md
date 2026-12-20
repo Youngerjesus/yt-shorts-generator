@@ -14,6 +14,8 @@ Airflow 작업을 실행하고 쇼츠 제작 단계와 데이터 전달 형식�
 
 `read(path)`는 작업 파일을 `Shorts`로 읽고, `Shorts.to_json()`은 공개 형식을 검사한 뒤 문자열을 반환한다. `Generator.generate`와 `import_assets`는 각각 새 소재와 기존 결과를 받는 진입점이다.
 
+`src/yt_shorts/synthesis/`는 장면별 후보와 검토 결과를 관리한다. [합성 CLI](../../docs/synthesis-cli.md)에서 채택된 장면과 묘사를 학습·검증용 JSONL로 내보낸다.
+
 ## 관계
 `src/figma/code.js`와 같은 작업 파일을 읽는다. `FigmaBridge`는 선택한 컴포넌트에 자막과 준비된 그림을 배치하고 검수한 인스턴스를 PNG로 받는다.
 

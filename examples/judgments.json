@@ -1,0 +1,63 @@
+{
+  "0c05a5f8070596392979be17": {
+    "passed": true,
+    "feedback": "물줄기가 흙에 닿는다.",
+    "visible": [
+      true
+    ]
+  },
+  "25389cf82821efe728ad1c38": {
+    "passed": false,
+    "feedback": "뒷발이 잔디에 닿았다. 네 발 모두 지면에서 떨어지도록 묘사한다.",
+    "replacement": "잔디 높이에서 옆으로 본 강아지. 원반 끝을 물고 네 발과 잔디 사이에 빈 공간이 보인다.",
+    "visible": [
+      false,
+      true
+    ]
+  },
+  "73752a3c3e8e308bf0c9e9f9": {
+    "passed": true,
+    "feedback": "네 발이 땅에서 떨어지고 입에는 원반이 있다.",
+    "visible": [
+      true,
+      true
+    ]
+  },
+  "77878b1730690913f3db5627": {
+    "passed": false,
+    "feedback": "두 사람 모두 승강장에 있다.",
+    "replacement": "닫힌 열차 창 하나에 두 친구의 손바닥이 안팎에서 포개진다.",
+    "visible": [
+      false,
+      true,
+      false
+    ]
+  },
+  "1e517e0d803f586b10e326ed": {
+    "passed": false,
+    "feedback": "창문 안쪽 사람이 가려졌다.",
+    "replacement": "기차 안을 향한 구도. 밖에 서 있는 사람과 안에 앉은 사람이 유리창 양쪽으로 손바닥을 마주 댄다.",
+    "visible": [
+      false,
+      true,
+      false
+    ]
+  },
+  "48e0f98199b47e58a483f2b3": {
+    "passed": false,
+    "feedback": "두 손바닥이 서로 다른 창에 있다.",
+    "visible": [
+      true,
+      true,
+      false
+    ]
+  },
+  "421dfbf55ccccca5e11da32d": {
+    "passed": true,
+    "feedback": "손과 흙, 엄지와 그릇의 접촉이 보인다.",
+    "visible": [
+      true,
+      true
+    ]
+  }
+}
