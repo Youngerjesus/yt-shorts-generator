@@ -9,7 +9,7 @@ from unittest.mock import patch
 import httpx
 from airflow.exceptions import AirflowSkipException
 
-from yt_shorts.operations.language import Language
+from yt_shorts.operations.language import Alternatives, Language, Selection
 from yt_shorts.operations.progress import LABELS, PublicError
 from yt_shorts.operations.simple import STAGES, simple_paths, simple_task
 
@@ -54,11 +54,19 @@ class ModelRun(unittest.TestCase):
                 "reason": "사건",
             },
             "Assessment": {"score": 4, "eligible": True, "reason": "짧고 명확"},
-            "Alternatives": {"first": "어느 날", "second": "새가 왔다."},
-            "Selection": {"choice": "second", "reason": "<script> 선택"},
+            "Alternatives": {
+                "drafts": [
+                    "새가 왔어요.",
+                    "새가 왔죠.",
+                    "새가 옵니다.",
+                    "새가 와요.",
+                    "새가 왔다.",
+                ]
+            },
+            "Selection": {"choice": 5, "reason": "<script> 선택"},
             "Title": {"title": "정원의 새"},
-            "Scenes": {"scenes": ["새가 왔다."]},
-            "Clips": {"narrations": [["새가", "왔다."]]},
+            "Scenes": {"scenes": ["새가 왔어요."]},
+            "Clips": {"narrations": [["새가", "왔어요."]]},
         }
 
         def respond(url, **kwargs):
@@ -72,8 +80,22 @@ class ModelRun(unittest.TestCase):
             name = request["text"]["format"]["name"]
             if name == "Screening":
                 self.assertEqual(json.loads(request["input"]), {"title": "산책"})
+            if (
+                name == "Alternatives"
+                and json.loads(request["input"])["text"] == "새가 왔다."
+            ):
+                outputs["Selection"]["choice"] = 1
+            if name == "Selection":
+                self.assertEqual(
+                    json.loads(request["input"])["drafts"],
+                    outputs["Alternatives"]["drafts"],
+                )
             if name == "Title":
                 self.assertEqual(json.loads(request["input"]), {"script": "새가 왔다."})
+            if name == "Scenes":
+                self.assertEqual(
+                    json.loads(request["input"]), {"script": "새가 왔어요."}
+                )
             return httpx.Response(
                 200,
                 request=httpx.Request("POST", url),
@@ -113,6 +135,14 @@ class ModelRun(unittest.TestCase):
             report["steps"][3]["output"]["text"], "마당에 새가 왔다.\n고양이가 놀랐다."
         )
         html = (folder / "process.html").read_text()
+        for step in report["steps"][9:11]:
+            self.assertEqual(
+                step["calls"][0]["output"]["drafts"], outputs["Alternatives"]["drafts"]
+            )
+        self.assertEqual(report["steps"][9]["output"]["script"], ["새가 왔다."])
+        self.assertEqual(report["steps"][10]["output"]["script"], ["새가 왔어요."])
+        self.assertIn("후보 5", html)
+        self.assertIn("후보 1", html)
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn("<script>", html)
         progress = self.log.read_text()
@@ -125,6 +155,20 @@ class ModelRun(unittest.TestCase):
         self.assertNotIn("마당", progress)
         self.assertNotIn("test-only", progress + html + str(report))
         self.assertNotIn("instructions", str(report))
+
+    def test_candidate_constraints(self):
+        drafts = ["새가 와요", "둘", "셋", "넷", "다섯"]
+        for invalid in (
+            drafts[:-1],
+            drafts + ["여섯"],
+            drafts[:-1] + ["새가  와요"],
+            drafts[:-1] + [" "],
+        ):
+            with self.assertRaises(ValueError):
+                Alternatives(drafts=invalid)
+        for index in (0, 6):
+            with self.assertRaises(ValueError):
+                Selection(choice=index, reason="예시")
 
     def test_reject_before_any_call(self):
         os.environ["SHORTS_MIN_CHARS"] = "100"

@@ -4,11 +4,10 @@ import json
 import os
 from pathlib import Path
 from time import perf_counter
-from typing import Literal
 
 import httpx
 from dotenv import dotenv_values
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .progress import PublicError, emit
 
@@ -36,13 +35,22 @@ class Assessment(Output):
     reason: str
 
 
+CANDIDATE_COUNT = 5
+
+
 class Alternatives(Output):
-    first: str
-    second: str
+    drafts: list[str] = Field(min_length=CANDIDATE_COUNT, max_length=CANDIDATE_COUNT)
+
+    @field_validator("drafts")
+    @classmethod
+    def distinct_drafts(cls, drafts):
+        if len({"".join(draft.split()) for draft in drafts}) != len(drafts):
+            raise ValueError("Duplicate drafts")
+        return drafts
 
 
 class Selection(Output):
-    choice: Literal["first", "second"]
+    choice: int = Field(ge=1, le=CANDIDATE_COUNT)
     reason: str
 
 
@@ -164,20 +172,24 @@ class Language:
 
     def choose(self, label, instruction, text):
         versions = self.ask(
-            label + " 후보 작성", instruction, {"text": text}, Alternatives
+            label + " 후보 작성",
+            f"{instruction} 표현과 호흡이 서로 다른 후보 {CANDIDATE_COUNT}개를 쓰세요.",
+            {"text": text},
+            Alternatives,
         )
         pick = self.ask(
             label + " 선택",
-            "두 후보 중 사실을 잘 보존하고 읽기 쉬운 쪽을 고르고 이유를 한 줄로 쓰세요.",
+            "원문과 모든 후보를 대조하세요. 사건과 순서를 정확히 보존하면서 소리 내어 읽기 가장 자연스러운 "
+            "후보 하나를 고르고 번호(1부터 시작)와 이유 한 줄을 쓰세요.",
             {"source": text, **versions.model_dump()},
             Selection,
         )
-        return getattr(versions, pick.choice)
+        return versions.drafts[pick.choice - 1]
 
     def script(self, text):
         draft = self.choose(
             "대본",
-            "짧고 자연스러운 내레이션 두 버전을 쓰세요. 모욕적인 표현은 순화하세요.",
+            "짧고 자연스러운 내레이션을 쓰세요. 모욕적인 표현은 순화하세요.",
             text,
         )
         title = self.ask(
@@ -191,7 +203,7 @@ class Language:
     def revise(self, script):
         return self.choose(
             "대본 정리",
-            "사건 순서를 유지하며 말하기 쉽게 다듬은 대본 두 버전을 쓰세요.",
+            "사건 순서를 유지하며 말하기 쉽게 대본을 다듬으세요.",
             script,
         )
 

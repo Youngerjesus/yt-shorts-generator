@@ -90,8 +90,7 @@ FIELDS = {
     "is_story": "이야기 여부",
     "keep": "선별 통과",
     "choice": "선택",
-    "first": "후보 1",
-    "second": "후보 2",
+    "drafts": "대본 후보",
     "scenes": "장면",
     "narrations": "클립",
     "valid": "통과",
@@ -116,7 +115,7 @@ def fields(data):
             body = "<ol>" + "".join(f"<li>{escape(v)}</li>" for v in items) + "</ol>"
         else:
             if key == "choice":
-                value = FIELDS[value]
+                value = f"후보 {value}"
             if isinstance(value, bool):
                 value = "예" if value else "아니요"
             body = f"<p>{escape(str(value))}</p>"
